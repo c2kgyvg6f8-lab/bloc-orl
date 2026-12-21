@@ -127,7 +127,7 @@ mark{background:#ffe27a;border-radius:2px;padding:0 1px}
    Les lignes d'identité du patient et l'en-tête du médecin sont retirées
    avant l'enregistrement (visibles et récupérables dans la vérification).
    ===================================================================== */
-const VERSION = "1.0";
+const VERSION = "1.1";
 const KEY = "ordos-orl-v1";
 const DOCTOLIB_URL = "https://pro.doctolib.fr/";
 const TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
@@ -312,7 +312,7 @@ function vImport(){
   return `<h1>Importer mes ordonnances Doctolib</h1>
   <div class="grid3">
     <div class="panel" style="display:grid;gap:8px;align-content:start"><div class="src">1 · Le plus fiable</div><h2>Favori « → Ordonnances »</h2>
-      <p class="muted" style="margin:0">Dans Doctolib, ouvrez une ordonnance du patient puis cliquez sur le favori : le texte arrive ici, sans erreur de lecture. Si la page contient autre chose, <b>sélectionnez</b> d'abord le texte de l'ordonnance à la souris.</p>
+      <p class="muted" style="margin:0">Dans Doctolib, ouvrez vos <b>modèles d'ordonnance</b> (Configuration → Modèles), choisissez un modèle et cliquez sur le favori ; passez au suivant et recliquez. Chaque modèle arrive ici sans erreur de lecture. Si la page contient autre chose, <b>sélectionnez</b> d'abord le texte de l'ordonnance à la souris.</p>
       <div class="row"><button class="btn primary" data-act="openDoctolib">Ouvrir Doctolib</button>${DB.settings.bmOk ? "" : `<button class="btn" data-act="nav" data-view="reglages">Installer le favori</button>`}</div></div>
     <div class="panel" style="display:grid;gap:8px;align-content:start"><div class="src">2 · Tout d'un coup</div><h2>PDF d'ordonnances</h2>
       <p class="muted" style="margin:0">Téléchargez les ordonnances depuis Doctolib (Documents du patient), puis glissez tous les PDF ici. Le texte est lu tel quel ; un PDF scanné passe en OCR.</p>
@@ -603,16 +603,35 @@ if(DIAG){var mask=function(s){return String(s).replace(/[A-ZÀ-Ý]/g,'X').replac
  copy(out,'Diagnostic copié (valeurs masquées) : collez-le à Claude.');return;}
 var txt='',mode='';
 docs.forEach(function(d){if(txt)return;try{var s=d.getSelection&&d.getSelection();var v=s?String(s):'';if(T(v).length>15){txt=v;mode='sélection';}}catch(e){}});
+/* Doctolib : éditeur d'ordonnance / modèles d'ordonnance (cartes .dl-prescription-item) */
+var NM=function(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();};
+var NOISE=/^(medicaments? prescrits?|prescriptions? libres?|produits? prescrits?|dispositifs? medicaux|examens? prescrits?|substituer|ajouter|modifier|supprimer|appuyer|les donnees|ajout de l|modification de l|non substituable)/;
+var cards=[],titre='';
+if(!txt){docs.forEach(function(d){[].forEach.call(d.querySelectorAll('.dl-prescription-item,[class*=prescription-item]'),function(c){if(vis(c)&&!cards.some(function(o){return o.contains(c)||c.contains(o);}))cards.push(c);});});}
+if(!txt&&cards.length){var L=[];
+ cards.forEach(function(c){
+  var tas=[].filter.call(c.querySelectorAll('textarea,input[type=text]'),function(e){return vis(e)&&T(e.value);});
+  var hs=[].map.call(c.querySelectorAll('h1,h2,h3,h4'),function(h){return T(h.textContent);});
+  var lines=textOf(c).split('\n').map(T).filter(function(l){if(!l||l.length<2)return false;if(hs.indexOf(l)>=0)return false;if(/:$/.test(l))return false;var n=NM(l);if(NOISE.test(n))return false;if(tas.some(function(e){return T(e.value)===l;}))return false;if(/[\u2022]/.test(l)&&tas.length)return false;return true;});
+  var name=lines[0]||'';var pos=tas.map(function(e){return T(e.value);}).join(' ');
+  var ns=[].some.call(c.querySelectorAll('input[type=checkbox]'),function(x){if(!x.checked)return false;var lb=x.labels&&x.labels[0]?NM(x.labels[0].textContent):NM(x.parentElement&&x.parentElement.textContent);return /substitu|^ns$/.test(lb);});
+  if(name||pos){L.push((name?name+(ns?' (non substituable)':''):'')+(name&&pos?'\n':'')+pos);}});
+ txt=L.join('\n\n');mode=cards.length+' ligne(s)';
+ /* titre du modèle : champ placé après l'intitulé « Titre du modèle » / « Nom du modèle » */
+ docs.forEach(function(d){if(titre)return;[].forEach.call(d.querySelectorAll('h1,h2,h3,h4,label,span,div,p'),function(h){if(titre||h.children.length>1)return;var n=NM(h.textContent);if(!/^(titre|nom|intitule|libelle) (du|de l) (modele|ordonnance)$/.test(n))return;
+  var nx=h;for(var k=0;k<6&&nx&&!titre;k++){nx=nx.nextElementSibling||(nx.parentElement&&nx.parentElement.nextElementSibling);if(!nx)break;var inp=nx.matches&&nx.matches('input')?nx:nx.querySelector&&nx.querySelector('input[type=text],input:not([type])');if(inp&&T(inp.value)){titre=T(inp.value);}}});});
+ if(!titre){docs.forEach(function(d){if(titre)return;[].forEach.call(d.querySelectorAll('input.dl-record-input,input[class*=record-input]'),function(i){if(!titre&&vis(i)&&T(i.value)&&!cards.some(function(c){return c.contains(i);}))titre=T(i.value);});});}
+}
 if(!txt){var dl=dialogs();if(dl.length){txt=textOf(dl[dl.length-1]);mode='fenêtre';}}
 if(!txt){var m=null;docs.forEach(function(d){if(!m){var x=d.querySelector('main,[role=main]');if(x&&vis(x))m=x;}});txt=textOf(m||document.body);mode='page';}
 txt=String(txt||'').replace(/\r/g,'').trim();
 if(txt.length<15){note('Aucune ordonnance lisible ici. Ouvrez l\u2019ordonnance, ou sélectionnez son texte à la souris, puis recliquez. Si c\u2019est un PDF affiché, téléchargez-le et glissez-le dans Ordonnances (ou faites une capture d\u2019écran).',true);return;}
 if(txt.length>20000)txt=txt.slice(0,20000);
-var r={texte:txt,mode:mode,titre:T(document.title).slice(0,80),at:Date.now(),src:'doctolib'};
+var r={texte:txt,mode:mode,titre:titre||'',page:T(document.title).slice(0,80),at:Date.now(),src:'doctolib'};
 var sent=false,O=null;try{O=window.opener;if(O&&!O.closed){O.postMessage({ordos:r},'*');sent=true;}}catch(e){}
-var back=function(){if(!sent)return;try{O.focus();}catch(e){}};
+var back=function(){};
 var nl=txt.split('\n').filter(function(l){return T(l);}).length;
-copy('ORDOS:'+JSON.stringify(r),'Ordonnance '+(sent?'envoyée':'copiée')+' ('+mode+', '+nl+' lignes). '+(sent?'Vérifiez-la dans Ordonnances.':'Revenez sur Ordonnances (ou Cmd+V / Ctrl+V).'));
+copy('ORDOS:'+JSON.stringify(r),(titre?'« '+titre+' » ':'Ordonnance ')+(sent?'envoyée':'copiée')+' ('+mode+'). '+(sent?'Passez au modèle suivant puis recliquez ; vérifiez ensuite dans Ordonnances.':'Revenez sur Ordonnances (ou Cmd+V / Ctrl+V).'));
 function note(t,bad){var b=document.createElement('div');b.textContent=t;b.style.cssText='position:fixed;z-index:2147483647;left:50%;top:16px;transform:translateX(-50%);max-width:560px;padding:12px 16px;border-radius:8px;font:14px -apple-system,Segoe UI,Arial,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25);color:#fff;background:'+(bad?'#a3261d':'#1f4e66');document.body.appendChild(b);setTimeout(function(){b.remove();},bad?9000:6000);}
 function copy(t,msg){var ok=function(){note(msg,false);back();},ko=function(){if(sent){note(msg,false);back();return;}var a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;left:-9999px';document.body.appendChild(a);a.select();var s=false;try{s=document.execCommand('copy');}catch(e){}a.remove();s?ok():note('Copie impossible : autorisez le presse-papiers pour ce site.',true);};
  try{navigator.clipboard.writeText(t).then(ok,ko);}catch(e){ko();}}
@@ -634,7 +653,7 @@ function ordoReceive(d){
   if (!d || typeof d.texte !== "string" || !d.texte.trim()) return false;
   const key = String(d.at || "") + d.texte.length; if (ORDIMP.lastKey === key) return true; ORDIMP.lastKey = key;
   const it = enqueue({ raw: d.texte, src: "favori", nom: d.mode ? `Doctolib (${d.mode})` : "Doctolib" });
-  try { window.focus(); } catch (e){}
+  if (d.titre){ it.titre = String(d.titre).slice(0, 90); it.tags = "modèle doctolib"; save(); }
   UI.view = "import"; render();
   const box = $(`[data-qid="${it.id}"]`); if (box){ box.scrollIntoView({ block: "center" }); $('[data-qf="titre"]', box)?.select(); }
   toast(findDup(it.texte) ? "Cette ordonnance est déjà dans la bibliothèque" : "Ordonnance reçue de Doctolib : vérifiez le titre puis enregistrez", 6000);
