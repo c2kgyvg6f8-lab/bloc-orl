@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ordonnances ORL – Dr Derkenne</title>
+<link rel="manifest" href="ordonnances.webmanifest"><link rel="apple-touch-icon" href="ordonnances-icon-180.png"><meta name="theme-color" content="#1d5c74"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ordonnances">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+:root{
+  --bg:#eef1f4; --panel:#fff; --ink:#18222e; --muted:#5b6876; --line:#d5dbe2; --soft:#f5f7f9;
+  --accent:#1d5c74; --accent-ink:#fff; --accent-soft:#e1edf2;
+  --ok:#2f7a4b; --ok-soft:#e3f2e8; --warn:#9a6200; --warn-soft:#fbf0dc; --bad:#a3352b; --bad-soft:#f8e3e0;
+  --f-ui:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-doc:"Source Serif 4",Georgia,"Times New Roman",serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:14px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.app{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:100vh}
+nav.side{background:var(--panel);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh}
+.brand{font-weight:700;font-size:15px;padding:4px 8px 12px}
+.brand small{display:block;font-weight:500;color:var(--muted);font-size:11.5px}
+.navb{display:flex;align-items:center;gap:8px;border:0;background:none;text-align:left;padding:8px 10px;border-radius:7px;cursor:pointer;color:var(--muted);font-weight:500}
+.navb:hover{background:var(--soft);color:var(--ink)}
+.navb.on{background:var(--accent);color:var(--accent-ink)}
+.navb .cnt{margin-left:auto;font-size:11px;background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:0 7px;font-weight:700}
+.navb.on .cnt{background:var(--accent-ink);color:var(--accent)}
+.side .sp{flex:1}
+.side .foot{font-size:11.5px;color:var(--muted);padding:6px 8px}
+@media (max-width:820px){.app{grid-template-columns:minmax(0,1fr)}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line)}.brand{width:100%;padding-bottom:6px}.side .sp,.side .foot{display:none}}
+main{padding:18px 22px;min-width:0;display:grid;gap:14px;align-content:start}
+h1{font-size:20px;margin:0}
+h2{font-size:16px;margin:0 0 8px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:14px;min-width:0}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 11px;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--bad)}
+.btn.small{padding:3px 8px;font-size:12.5px}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--muted);font-size:12.5px}
+.in{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--soft);min-width:0}
+textarea.in{resize:vertical;min-height:120px;font-family:var(--f-doc);font-size:14.5px;line-height:1.5}
+.search{font-size:17px;padding:11px 14px;background:#fff;border:2px solid var(--accent)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:2px 10px;font-size:12.5px;cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.res{display:grid;gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:12px 14px;display:grid;gap:8px}
+.card.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.card h3{margin:0;font-size:15px;display:flex;gap:8px;align-items:baseline}
+.card h3 .star{cursor:pointer;color:#c9a200;border:0;background:none;font-size:16px;padding:0}
+.card .meta{font-size:12px;color:var(--muted)}
+.ordo{white-space:pre-wrap;font-family:var(--f-doc);font-size:14.5px;line-height:1.5;margin:0;max-height:260px;overflow:auto;background:var(--soft);border-radius:6px;padding:8px 10px}
+mark{background:#ffe27a;border-radius:2px;padding:0 1px}
+.tag{display:inline-block;font-size:11.5px;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:0 8px;margin-right:4px}
+.drop{border:2px dashed var(--line);border-radius:9px;padding:16px;text-align:center;color:var(--muted);cursor:pointer;background:var(--soft)}
+.drop.over{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.src{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.qitem{border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:12px;display:grid;gap:8px;background:#fff}
+.qitem.dup{border-left-color:var(--bad)}
+.qitem .removed{font-size:12.5px;color:var(--muted)}
+.qitem .removed li{text-decoration:line-through}
+.qitem .removed li button{margin-left:6px;text-decoration:none}
+.qthumb{max-height:90px;max-width:160px;border:1px solid var(--line);border-radius:4px}
+.warn{background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:6px 10px;font-size:13px}
+.bad{background:var(--bad-soft);color:var(--bad);border-radius:6px;padding:6px 10px;font-size:13px}
+.ok{background:var(--ok-soft);color:var(--ok);border-radius:6px;padding:6px 10px;font-size:13px}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.prog>i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1f2b36;color:#fff;padding:10px 16px;border-radius:8px;z-index:500;max-width:min(92vw,640px);box-shadow:0 8px 28px rgba(0,0,0,.25)}
+/* recadrage de la capture (même principe que l'import admin de Bloc ORL) */
+.admov{position:fixed;inset:0;z-index:300;background:rgba(10,20,25,.82);display:flex;flex-direction:column}
+.admbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+.admbar .muted{max-width:640px}
+.admstage{flex:1;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:14px}
+.admimgwrap{position:relative;cursor:crosshair;user-select:none;touch-action:none;max-width:100%}
+.admimgwrap img{display:block;max-width:100%;max-height:calc(100vh - 110px);pointer-events:none}
+.admsel{position:absolute;border:2px solid #ffb400;background:rgba(255,200,0,.14);box-shadow:0 0 0 9999px rgba(0,0,0,.35)}
+.bm{display:inline-block;margin:4px 6px 4px 0}
+/* impression */
+#print{display:none}
+@media print{
+  @page{size:A4;margin:16mm 16mm 18mm}
+  body{background:#fff}
+  .app,#toast,.admov{display:none!important}
+  #print{display:block;font-family:var(--f-doc);font-size:12.5pt;color:#000}
+  #print .ent{white-space:pre-wrap;font-size:10.5pt;line-height:1.35}
+  #print .dt{text-align:right;margin:10mm 0 6mm}
+  #print .pat{font-weight:600;font-size:13pt;margin-bottom:8mm}
+  #print .body{white-space:pre-wrap;line-height:1.6}
+  #print .sig{margin-top:18mm;text-align:right}
+}
+</style></head>
+<body>
+<div class="app">
+  <nav class="side">
+    <div class="brand">Ordonnances ORL<small>Dr Derkenne</small></div>
+    <button class="navb" data-view="recherche">🔎 Recherche</button>
+    <button class="navb" data-view="rediger">✎ Rédiger</button>
+    <button class="navb" data-view="import">⤓ Importer <span class="cnt" id="qcnt" hidden></span></button>
+    <button class="navb" data-view="reglages">⚙ Réglages</button>
+    <div class="sp"></div>
+    <div class="foot" id="foot"></div>
+  </nav>
+  <main id="main"></main>
+</div>
+<div id="toast" hidden></div>
+<div id="print"></div>
+<script>
+"use strict";
+/* =====================================================================
+   Ordonnances ORL
+   Bibliothèque de mes ordonnances Doctolib, avec recherche et rédaction.
+   Trois façons d'importer depuis Doctolib (comme l'import admin de Bloc ORL) :
+   1. favori « → Ordonnances » : lit le TEXTE de l'ordonnance ouverte dans
+      pro.doctolib.fr (aucune erreur de lecture) et l'envoie à cet onglet ;
+   2. PDF d'ordonnances téléchargés depuis Doctolib : texte exact, plusieurs
+      fichiers d'un coup ;
+   3. capture d'écran (Cmd+Maj+4 puis Cmd+V, ou glisser des images) :
+      recadrage, puis lecture OCR en français dans le navigateur.
+   Tout reste dans ce navigateur (localStorage) : rien n'est envoyé sur Internet.
+   Les lignes d'identité du patient et l'en-tête du médecin sont retirées
+   avant l'enregistrement (visibles et récupérables dans la vérification).
+   ===================================================================== */
+const VERSION = "1.0";
+const KEY = "ordos-orl-v1";
+const DOCTOLIB_URL = "https://pro.doctolib.fr/";
+const TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+const PDFJS_URL = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+const PDFJS_WORKER = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const frDate = iso => iso ? iso.split("-").reverse().join("/") : "";
+function toast(m, ms = 2800){ const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, ms); }
+async function copyText(text, msg = "Copié : collez dans Doctolib (Cmd+V)"){
+  try { await navigator.clipboard.writeText(text); toast(msg); }
+  catch { const a = document.createElement("textarea"); a.value = text; a.style.cssText = "position:fixed;left:-9999px"; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e){} a.remove(); toast(ok ? msg : "Copie impossible : sélectionnez le texte à la main"); }
+}
+
+/* ---------- données ---------- */
+let DB = load();
+function load(){
+  try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d && Array.isArray(d.ordos)) return { settings: {}, queue: [], ...d }; } catch (e){}
+  return { v: 1, ordos: [], queue: [], settings: { entete: "", doctolibUrl: DOCTOLIB_URL, signature: "" } };
+}
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(DB)); }
+  catch (e){ toast("Enregistrement impossible : mémoire du navigateur pleine. Exportez une sauvegarde puis retirez des captures en attente.", 8000); }
+}
+const UI = { view: "recherche", q: "", tag: "", sel: 0, compose: null, editId: null };
+
+/* ---------- nettoyage du texte importé ----------
+   retire : identité du patient, en-tête / coordonnées du médecin, date, mentions Doctolib.
+   renvoie { texte, retirees:[…], date } */
+const RX = {
+  patient: [
+    /^(mme|mr|m|mlle|madame|monsieur|mademoiselle|enfant|patient|patiente|beneficiaire|assure)\b[ .:]/,
+    /^(nom|prenom|nom de naissance|nom d usage)\s*:/,
+    /\bne(e)?\s*(\(e\))?\s*le\b/, /\bnee?\(e\)\s*le\b/, /\bdate de naissance\b/,
+    /^(poids|taille|age|imc|clairance)\b\s*:?\s*\d/, /^\d{1,3}\s*(ans|mois)\b/, /\b\d{1,3}\s*ans\s*[,-]?\s*\d{1,3}([.,]\d)?\s*kg\b/,
+    /\b(ins|nir|matricule|n[°o] de securite sociale|securite sociale)\b/,
+    /\b[12]\s?\d{2}\s?\d{2}\s?(\d{2}|2a|2b)\s?\d{3}\s?\d{3}(\s?\d{2})?\b/
+  ],
+  medecin: [
+    /\b(rpps|adeli|finess|n[°o] am|conventionne|secteur [12]|honoraires|ancien (interne|chef)|chef de clinique|praticien|membre d une aga|optam)\b/,
+    /^(dr|docteur|pr|professeur)\b/, /\b(oto[- ]?rhino|chirurgie cervico|chirurgie de la face|orl et chirurgie|medecin|specialiste)\b/,
+    /\b(tel|tel\.|telephone|fax|portable|secretariat)\b\s*:?\s*[\d+(]/, /(\+33|0)[1-9]([ .-]?\d{2}){4}/,
+    /[\w.+-]+@[\w-]+\.[\w.]+/, /\bwww\.|https?:\/\//, /^\d{1,4}\s*(bis|ter)?\s*,?\s*(rue|avenue|av|bd|boulevard|place|chemin|allee|route|impasse|quai)\b/, /\b\d{5}\s+[a-z]/,
+    /\b(clinique|hopital|centre hospitalier|cabinet|polyclinique)\b/
+  ],
+  date: /(^|\b)(fait\s+)?(a\s+[a-z' -]+,?\s*)?le\s+(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})\b|^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$|\ble\s+\d{1,2}\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\s+\d{4}/,
+  bruit: [
+    /^ordonnance( securisee| bizone| medicale)?\s*:?$/, /^page\s*\d+\s*(\/|sur)\s*\d+$/, /\bdoctolib\b/, /\bsigne(e)? (electroniquement|numeriquement)\b/, /^signature/,
+    /\b(imprime|genere|edite) le\b/, /\bqr ?code\b/, /\ben cas d urgence\b/, /\bappeler le 15\b/,
+    /^prescriptions? relatives? au traitement de l affection/, /^prescriptions? sans rapport avec l affection/, /^\(?maladies? intercurrentes?\)?$/,
+    /^(imprimer|telecharger|envoyer|modifier|supprimer|fermer|annuler|valider|enregistrer|ajouter( un medicament| une ligne)?|apercu|partager|dupliquer)$/,
+    /^(x|×|✕|…|\.\.\.|-+|_+|=+|\*+)$/
+  ]
+};
+function cleanText(raw, opts = {}){
+  const ent = (DB.settings.entete || "").split(/\n/).map(l => norm(l).replace(/[^a-z0-9@ ]+/g, " ").replace(/\s+/g, " ").trim()).filter(l => l.length > 3);
+  const pat = (opts.patient || []).map(norm).filter(x => x.length > 2);
+  const lines = String(raw || "").replace(/\r/g, "").replace(/[ \t\u00a0]+/g, " ").split("\n").map(l => l.trim());
+  const out = [], ret = []; let date = "";
+  for (const l of lines){
+    if (!l){ if (out.length && out[out.length - 1] !== "") out.push(""); continue; }
+    const n = norm(l).replace(/[’']/g, " ").replace(/\s+/g, " ").trim();
+    const nn = n.replace(/[^a-z0-9@ ]+/g, " ").replace(/\s+/g, " ").trim();
+    const dm = RX.date.exec(n);
+    let why = "";
+    if (dm && l.length < 60){ why = "date"; if (!date){ const m = /(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})/.exec(n); if (m) date = `${m[3].length === 2 ? "20" + m[3] : m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; } }
+    else if (ent.some(e => nn === e || (e.length > 8 && nn.includes(e)))) why = "en-tête";
+    else if (pat.some(p => n.includes(p))) why = "patient";
+    else if (RX.patient.some(r => r.test(n))) why = "patient";
+    else if (l.length < 90 && RX.medecin.some(r => r.test(n)) && !/\b(\d+\s*(mg|g|ml|ui|µg|mcg)|cp|comprime|gelule|sachet|flacon|pulverisation|gouttes?|fois par jour|pendant|qsp)\b/.test(n)) why = "médecin";
+    else if (RX.bruit.some(r => r.test(n))) why = "mention";
+    if (why){ ret.push({ l, why }); continue; }
+    /* posologie séparée de son médicament par une ligne vide (OCR, éditeur Doctolib) : on la recolle */
+    if (out.length > 1 && out[out.length - 1] === "" && /^(\d|un |une |prendre|appliquer|instiller|matin|le matin|le soir|pendant|qsp|a renouveler)/.test(n) && !/^(\d|un |une |prendre|appliquer|instiller|pendant|qsp)/.test(norm(out[out.length - 2]))) out.pop();
+    out.push(l);
+  }
+  while (out.length && out[0] === "") out.shift();
+  while (out.length && out[out.length - 1] === "") out.pop();
+  return { texte: out.join("\n"), retirees: ret, date };
+}
+function guessTitle(t){
+  const l = String(t || "").split("\n").map(x => x.trim()).find(x => x.length > 2) || "Ordonnance";
+  return l.replace(/^[-•*\d.)\s]+/, "").slice(0, 70);
+}
+const keyOf = t => norm(t).replace(/[^a-z0-9]+/g, "");
+function findDup(t){ const k = keyOf(t); return k ? DB.ordos.find(o => keyOf(o.texte) === k) : null; }
+
+/* ---------- file d'attente « À vérifier » ---------- */
+function enqueue({ raw, src, thumb = "", nom = "" }){
+  const c = cleanText(raw);
+  const it = { id: uid(), src, nom, raw, texte: c.texte, retirees: c.retirees, date: c.date, titre: guessTitle(c.texte), tags: "", thumb, at: Date.now() };
+  DB.queue.push(it); save(); return it;
+}
+function saveItem(it){
+  const texte = String(it.texte || "").trim(); if (!texte){ toast("Ordonnance vide : rien à enregistrer"); return false; }
+  const d = findDup(texte); if (d){ DB.queue = DB.queue.filter(x => x.id !== it.id); save(); toast(`Déjà dans la bibliothèque : « ${d.titre} »`); return true; }
+  DB.ordos.push({ id: uid(), titre: (it.titre || guessTitle(texte)).trim(), texte, tags: splitTags(it.tags), src: it.src, date: it.date || "", created: Date.now(), used: 0, fav: false });
+  DB.queue = DB.queue.filter(x => x.id !== it.id); save(); return true;
+}
+const splitTags = s => (Array.isArray(s) ? s : String(s || "").split(/[,;#]/)).map(x => x.trim().toLowerCase()).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i);
+const allTags = () => { const m = new Map(); DB.ordos.forEach(o => (o.tags || []).forEach(t => m.set(t, (m.get(t) || 0) + 1))); return [...m.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]); };
+
+/* ---------- recherche ---------- */
+function search(q, tag){
+  const terms = norm(q).split(/\s+/).filter(Boolean);
+  let L = DB.ordos.filter(o => !tag || (o.tags || []).includes(tag));
+  if (!terms.length) return L.slice().sort((a, b) => (b.fav - a.fav) || (b.used - a.used) || (b.created - a.created));
+  const sc = [];
+  for (const o of L){
+    const ti = norm(o.titre), tx = norm(o.texte), tg = norm((o.tags || []).join(" "));
+    let s = 0, ok = true;
+    for (const t of terms){
+      const inT = ti.includes(t), inX = tx.includes(t), inG = tg.includes(t);
+      if (!inT && !inX && !inG){ ok = false; break; }
+      s += (inT ? 5 : 0) + (inG ? 4 : 0) + (inX ? 1 : 0) + (new RegExp("(^|[^a-z0-9])" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(ti + " " + tx) ? 2 : 0);
+    }
+    if (ok) sc.push([o, s + (o.fav ? 3 : 0) + Math.min(o.used, 10) * .3]);
+  }
+  return sc.sort((a, b) => b[1] - a[1]).map(x => x[0]);
+}
+function hl(text, q){
+  const terms = norm(q).split(/\s+/).filter(Boolean); const src = String(text || "");
+  if (!terms.length) return esc(src);
+  const n = norm(src); const marks = new Array(src.length).fill(false);
+  /* norm() garde la longueur pour le français courant (accents retirés un à un) */
+  if (n.length === src.length) for (const t of terms){ let i = 0; while ((i = n.indexOf(t, i)) >= 0){ for (let k = i; k < i + t.length; k++) marks[k] = true; i += t.length; } }
+  let out = "", on = false;
+  for (let i = 0; i < src.length; i++){ if (marks[i] !== on){ out += on ? "</mark>" : "<mark>"; on = marks[i]; } out += esc(src[i]); }
+  return out + (on ? "</mark>" : "");
+}
+
+/* ---------- rendu ---------- */
+function render(){
+  $$(".navb").forEach(b => b.classList.toggle("on", b.dataset.view === UI.view));
+  const q = $("#qcnt"); q.hidden = !DB.queue.length; q.textContent = DB.queue.length;
+  $("#foot").textContent = `${DB.ordos.length} ordonnance(s) · v${VERSION}`;
+  const m = $("#main");
+  m.innerHTML = UI.view === "recherche" ? vSearch() : UI.view === "rediger" ? vCompose() : UI.view === "import" ? vImport() : vSettings();
+  if (UI.view === "recherche"){ const s = $("#q"); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+}
+function vSearch(){
+  const R = search(UI.q, UI.tag); UI.sel = Math.min(UI.sel, Math.max(0, R.length - 1));
+  const tags = allTags();
+  return `<div class="row"><h1 style="flex:1">Recherche</h1><button class="btn" data-act="newOrdo">+ Nouvelle ordonnance</button></div>
+  <input id="q" class="in search" placeholder="Rechercher : médicament, indication, mot-clé… (ex. « amox sinusite », « post-op amygdale »)" value="${esc(UI.q)}" autocomplete="off">
+  ${tags.length ? `<div class="chips"><span class="chip ${UI.tag ? "" : "on"}" data-act="tag" data-tag="">Toutes</span>${tags.map(t => `<span class="chip ${UI.tag === t ? "on" : ""}" data-act="tag" data-tag="${esc(t)}">${esc(t)}</span>`).join("")}</div>` : ""}
+  <div class="muted">${R.length} résultat(s)${UI.q ? "" : " · ★ favoris et plus utilisées en premier"} · ↑ ↓ pour choisir, Entrée pour copier</div>
+  <div class="res" id="res">${R.length ? R.slice(0, 120).map((o, i) => cardOrdo(o, i === UI.sel)).join("") :
+    DB.ordos.length ? `<div class="panel muted">Aucune ordonnance ne contient tous ces mots.</div>` :
+    `<div class="panel">La bibliothèque est vide. <button class="btn primary" data-act="nav" data-view="import">Importer mes ordonnances Doctolib</button></div>`}</div>`;
+}
+function cardOrdo(o, sel){
+  if (UI.editId === o.id) return `<div class="card sel" data-id="${o.id}">
+    <input class="in" id="e_titre" value="${esc(o.titre)}" placeholder="Titre">
+    <textarea class="in" id="e_texte" rows="${Math.min(18, o.texte.split("\n").length + 2)}">${esc(o.texte)}</textarea>
+    <input class="in" id="e_tags" value="${esc((o.tags || []).join(", "))}" placeholder="Mots-clés séparés par des virgules (ex. sinusite, adulte, post-op)">
+    <div class="row"><button class="btn primary" data-act="editSave" data-id="${o.id}">Enregistrer</button><button class="btn" data-act="editCancel">Annuler</button><span style="flex:1"></span><button class="btn danger" data-act="del" data-id="${o.id}">Supprimer</button></div></div>`;
+  return `<div class="card ${sel ? "sel" : ""}" data-id="${o.id}">
+    <h3><button class="star" data-act="fav" data-id="${o.id}" title="Favori">${o.fav ? "★" : "☆"}</button><span style="flex:1">${hl(o.titre, UI.q)}</span>
+      <span class="meta">${o.date ? frDate(o.date) + " · " : ""}${esc(srcLabel(o.src))}${o.used ? ` · utilisée ${o.used}×` : ""}</span></h3>
+    ${(o.tags || []).length ? `<div>${o.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
+    <pre class="ordo">${hl(o.texte, UI.q)}</pre>
+    <div class="row"><button class="btn primary small" data-act="copy" data-id="${o.id}">Copier pour Doctolib</button><button class="btn small" data-act="compose" data-id="${o.id}">Rédiger / imprimer</button>${UI.compose ? `<button class="btn small" data-act="composeAdd" data-id="${o.id}">+ Ajouter à la rédaction en cours</button>` : ""}<button class="btn small" data-act="edit" data-id="${o.id}">Modifier</button></div></div>`;
+}
+const srcLabel = s => ({ favori: "favori Doctolib", pdf: "PDF", capture: "capture d'écran", manuel: "saisie", sauvegarde: "sauvegarde" }[s] || s || "");
+function vCompose(){
+  const c = UI.compose || (UI.compose = { texte: "", patient: "", date: todayIso(), from: "" });
+  return `<div class="row"><h1 style="flex:1">Rédiger une ordonnance</h1><button class="btn" data-act="nav" data-view="recherche">Chercher dans la bibliothèque</button></div>
+  <div class="panel" style="display:grid;gap:10px">
+    <div class="row"><input class="in" id="c_pat" style="flex:2;min-width:220px" placeholder="Patient (pour l'impression uniquement, jamais enregistré)" value="${esc(c.patient)}"><input class="in" id="c_date" type="date" style="flex:0 0 170px" value="${esc(c.date)}"></div>
+    <textarea class="in" id="c_texte" rows="16" placeholder="Texte de l'ordonnance : partez d'une ordonnance de la bibliothèque (Recherche → Rédiger) ou écrivez ici.">${esc(c.texte)}</textarea>
+    <div class="row"><button class="btn primary" data-act="cCopy">Copier pour Doctolib</button><button class="btn" data-act="cPrint">Imprimer</button><button class="btn" data-act="cSave">Enregistrer dans la bibliothèque</button><span style="flex:1"></span><button class="btn" data-act="cClear">Effacer</button></div>
+    ${DB.settings.entete ? "" : `<div class="muted">Pour l'impression, renseignez votre en-tête dans Réglages.</div>`}
+  </div>`;
+}
+function vImport(){
+  return `<h1>Importer mes ordonnances Doctolib</h1>
+  <div class="grid3">
+    <div class="panel" style="display:grid;gap:8px;align-content:start"><div class="src">1 · Le plus fiable</div><h2>Favori « → Ordonnances »</h2>
+      <p class="muted" style="margin:0">Dans Doctolib, ouvrez une ordonnance du patient puis cliquez sur le favori : le texte arrive ici, sans erreur de lecture. Si la page contient autre chose, <b>sélectionnez</b> d'abord le texte de l'ordonnance à la souris.</p>
+      <div class="row"><button class="btn primary" data-act="openDoctolib">Ouvrir Doctolib</button>${DB.settings.bmOk ? "" : `<button class="btn" data-act="nav" data-view="reglages">Installer le favori</button>`}</div></div>
+    <div class="panel" style="display:grid;gap:8px;align-content:start"><div class="src">2 · Tout d'un coup</div><h2>PDF d'ordonnances</h2>
+      <p class="muted" style="margin:0">Téléchargez les ordonnances depuis Doctolib (Documents du patient), puis glissez tous les PDF ici. Le texte est lu tel quel ; un PDF scanné passe en OCR.</p>
+      <label class="drop" data-drop="pdf">Glisser les PDF ici ou cliquer<input type="file" id="f_pdf" accept="application/pdf" multiple hidden></label></div>
+    <div class="panel" style="display:grid;gap:8px;align-content:start"><div class="src">3 · Capture d'écran</div><h2>Copie d'écran</h2>
+      <p class="muted" style="margin:0">Mac : <b>Cmd + Ctrl + Maj + 4</b> sur l'ordonnance, puis <b>Cmd + V</b> ici (Windows : Win + Maj + S, puis Ctrl + V). Vous pouvez aussi glisser plusieurs images.</p>
+      <label class="drop" data-drop="img">Coller (Cmd+V), glisser ou cliquer<input type="file" id="f_img" accept="image/*" multiple hidden></label></div>
+  </div>
+  <div id="busy" class="panel" hidden><div id="busyt" class="muted">…</div><div class="prog"><i id="busyp"></i></div></div>
+  <div class="panel" style="display:grid;gap:10px">
+    <div class="row"><h2 style="flex:1;margin:0">À vérifier (${DB.queue.length})</h2>${DB.queue.length ? `<button class="btn primary" data-act="qSaveAll">Tout enregistrer</button><button class="btn" data-act="qClear">Tout ignorer</button>` : ""}</div>
+    ${DB.queue.length ? `<div class="muted">Relisez : les lignes barrées (patient, en-tête, date, mentions Doctolib) ne seront pas enregistrées. Corrigez le texte si besoin (surtout après une capture d'écran).</div>` : `<div class="muted">Rien en attente.</div>`}
+    ${DB.queue.map(qItem).join("")}
+  </div>`;
+}
+function qItem(it){
+  const d = findDup(it.texte);
+  return `<div class="qitem ${d ? "dup" : ""}" data-qid="${it.id}">
+    <div class="row"><span class="src">${esc(srcLabel(it.src))}${it.nom ? " · " + esc(it.nom) : ""}${it.date ? " · " + frDate(it.date) : ""}</span>${it.thumb ? `<img class="qthumb" src="${it.thumb}" alt="">` : ""}</div>
+    ${d ? `<div class="bad">Déjà dans la bibliothèque : « ${esc(d.titre)} »</div>` : ""}
+    ${it.src === "capture" ? `<div class="warn">Lu par OCR : vérifiez les doses et les noms de médicaments.</div>` : ""}
+    <input class="in" data-qf="titre" value="${esc(it.titre)}" placeholder="Titre (ex. Sinusite aiguë adulte)">
+    <textarea class="in" data-qf="texte" rows="${Math.min(16, String(it.texte).split("\n").length + 2)}">${esc(it.texte)}</textarea>
+    <input class="in" data-qf="tags" value="${esc(it.tags)}" placeholder="Mots-clés séparés par des virgules (ex. sinusite, adulte)" list="taglist">
+    ${it.retirees.length ? `<details class="removed"><summary>${it.retirees.length} ligne(s) retirée(s)</summary><ul>${it.retirees.map((r, i) => `<li>${esc(r.l)} <span class="muted">(${esc(r.why)})</span><button class="btn small" data-act="qRestore" data-qid="${it.id}" data-i="${i}">Remettre</button></li>`).join("")}</ul></details>` : ""}
+    <div class="row"><button class="btn primary" data-act="qSave" data-qid="${it.id}">Enregistrer</button><button class="btn" data-act="qDrop" data-qid="${it.id}">Ignorer</button></div>
+  </div>`;
+}
+function vSettings(){
+  const s = DB.settings;
+  return `<h1>Réglages</h1>
+  <section class="panel" style="display:grid;gap:10px"><h2>Favori « → Ordonnances » (pour Doctolib)</h2>
+    <p style="margin:0">1. Affichez la barre de favoris (Chrome / Edge : Cmd + Maj + B, ou Ctrl + Maj + B).<br>2. <b>Glissez</b> ces boutons dans la barre de favoris :</p>
+    <p style="margin:0"><a class="btn primary bm" draggable="true" href="${esc(ordoBookmarklet(false))}" data-act="bmClick">→ Ordonnances</a><a class="btn bm" draggable="true" href="${esc(ordoBookmarklet(true))}" data-act="bmClick">Diagnostic ordonnance</a></p>
+    <p style="margin:0">3. Ici : Importer → <b>Ouvrir Doctolib</b> (le même onglet Doctolib est réutilisé).<br>4. Dans Doctolib, ouvrez une ordonnance (ou sélectionnez son texte), cliquez sur <b>→ Ordonnances</b>.<br>5. Cette page revient au premier plan avec l'ordonnance « à vérifier ». Sinon, revenez ici : elle est lue dans le presse-papiers (ou Cmd + V).</p>
+    <p class="muted" style="margin:0">Le favori lit le texte de la page Doctolib : aucune image, rien n'est envoyé sur Internet. S'il ne trouve pas l'ordonnance, cliquez sur « Diagnostic ordonnance » et transmettez le texte copié (valeurs masquées) pour l'adapter.</p>
+    <label class="chk"><input type="checkbox" id="s_bm" ${s.bmOk ? "checked" : ""}> Favori installé</label></section>
+  <section class="panel" style="display:grid;gap:10px"><h2>En-tête d'impression</h2>
+    <textarea class="in" id="s_ent" rows="6" placeholder="Docteur Renaud DERKENNE&#10;ORL et chirurgie cervico-faciale&#10;Adresse…&#10;Tél. …&#10;RPPS …">${esc(s.entete || "")}</textarea>
+    <p class="muted" style="margin:0">Imprimé en haut des ordonnances. Ces lignes sont aussi retirées automatiquement des ordonnances importées.</p>
+    <div class="row"><label class="muted" for="s_url">Adresse Doctolib</label><input class="in" id="s_url" style="flex:1" value="${esc(s.doctolibUrl || DOCTOLIB_URL)}"></div>
+    <div class="row"><button class="btn primary" data-act="sSave">Enregistrer les réglages</button></div></section>
+  <section class="panel" style="display:grid;gap:10px"><h2>Sauvegarde</h2>
+    <p class="muted" style="margin:0">Les ordonnances sont gardées dans ce navigateur. Exportez régulièrement une sauvegarde (fichier .json) ; l'import la fusionne sans doublons.</p>
+    <div class="row"><button class="btn" data-act="exp">Exporter la sauvegarde</button><label class="btn">Importer une sauvegarde<input type="file" id="f_json" accept="application/json,.json" hidden></label><span style="flex:1"></span><button class="btn danger" data-act="wipe">Tout effacer</button></div></section>`;
+}
+
+/* ---------- impression ---------- */
+function printOrdo(c){
+  const p = $("#print");
+  p.innerHTML = `<div class="ent">${esc(DB.settings.entete || "")}</div><div class="dt">Le ${esc(frDate(c.date || todayIso()))}</div>${c.patient ? `<div class="pat">${esc(c.patient)}</div>` : ""}<div class="body">${esc(c.texte)}</div><div class="sig">${esc((DB.settings.entete || "").split("\n")[0] || "")}</div>`;
+  window.print();
+}
+
+/* ---------- actions ---------- */
+const byId = id => DB.ordos.find(o => o.id === id);
+const qById = id => DB.queue.find(x => x.id === id);
+function qSync(el){ const box = el.closest("[data-qid]"); if (!box) return null; const it = qById(box.dataset.qid); if (!it) return null; $$("[data-qf]", box).forEach(f => it[f.dataset.qf] = f.value); return it; }
+function used(o){ o.used = (o.used || 0) + 1; o.lastUsed = Date.now(); save(); }
+const ACTIONS = {
+  nav: el => { UI.view = el.dataset.view; UI.editId = null; render(); scrollTo(0, 0); },
+  tag: el => { UI.tag = el.dataset.tag; UI.sel = 0; render(); },
+  fav: el => { const o = byId(el.dataset.id); o.fav = !o.fav; save(); render(); },
+  copy: el => { const o = byId(el.dataset.id); used(o); copyText(o.texte); },
+  compose: el => { const o = byId(el.dataset.id); used(o); UI.compose = { texte: o.texte, patient: UI.compose?.patient || "", date: todayIso(), from: o.id }; UI.view = "rediger"; render(); },
+  composeAdd: el => { const o = byId(el.dataset.id); used(o); UI.compose.texte = (UI.compose.texte ? UI.compose.texte.replace(/\s+$/, "") + "\n\n" : "") + o.texte; UI.view = "rediger"; render(); toast("Ajouté à la rédaction"); },
+  newOrdo: () => { UI.compose = { texte: "", patient: "", date: todayIso(), from: "" }; UI.view = "rediger"; render(); $("#c_texte").focus(); },
+  edit: el => { UI.editId = el.dataset.id; render(); },
+  editCancel: () => { UI.editId = null; render(); },
+  editSave: el => { const o = byId(el.dataset.id); o.titre = $("#e_titre").value.trim() || guessTitle($("#e_texte").value); o.texte = $("#e_texte").value.trim(); o.tags = splitTags($("#e_tags").value); UI.editId = null; save(); render(); toast("Enregistré"); },
+  del: el => { const o = byId(el.dataset.id); if (!confirm(`Supprimer « ${o.titre} » ?`)) return; DB.ordos = DB.ordos.filter(x => x !== o); UI.editId = null; save(); render(); },
+  cCopy: () => { syncCompose(); copyText(UI.compose.texte); },
+  cPrint: () => { syncCompose(); if (!UI.compose.texte.trim()) return toast("Ordonnance vide"); printOrdo(UI.compose); },
+  cSave: () => { syncCompose(); const t = UI.compose.texte.trim(); if (!t) return toast("Ordonnance vide"); const d = findDup(t); if (d) return toast(`Déjà dans la bibliothèque : « ${d.titre} »`);
+    const titre = prompt("Titre de l'ordonnance :", guessTitle(t)); if (titre == null) return; DB.ordos.push({ id: uid(), titre: titre.trim() || guessTitle(t), texte: t, tags: [], src: "manuel", date: "", created: Date.now(), used: 0, fav: false }); save(); toast("Ajoutée à la bibliothèque"); render(); },
+  cClear: () => { UI.compose = { texte: "", patient: "", date: todayIso(), from: "" }; render(); },
+  openDoctolib: () => { ORDIMP.pending = Date.now(); if (doctolibOpenTab()) toast("Dans Doctolib : ouvrez une ordonnance (ou sélectionnez son texte), puis cliquez sur le favori « → Ordonnances »", 9000); },
+  qSave: el => { const it = qSync(el); if (it && saveItem(it)){ toast("Ordonnance enregistrée"); render(); } },
+  qDrop: el => { DB.queue = DB.queue.filter(x => x.id !== el.dataset.qid); save(); render(); },
+  qRestore: el => { const it = qSync(el); const r = it.retirees.splice(+el.dataset.i, 1)[0]; if (r){ it.texte = (it.texte ? it.texte + "\n" : "") + r.l; save(); render(); } },
+  qSaveAll: () => { $$("[data-qid].qitem").forEach(b => qSync(b.firstElementChild)); let n = 0; for (const it of DB.queue.slice()) if (saveItem(it)) n++; toast(`${n} ordonnance(s) traitée(s)`); render(); },
+  qClear: () => { if (!confirm("Ignorer toutes les ordonnances en attente ?")) return; DB.queue = []; save(); render(); },
+  sSave: () => { DB.settings.entete = $("#s_ent").value.trim(); DB.settings.doctolibUrl = $("#s_url").value.trim() || DOCTOLIB_URL; DB.settings.bmOk = $("#s_bm").checked; save(); toast("Réglages enregistrés"); },
+  bmClick: (el, e) => { e.preventDefault(); toast("Glissez ce bouton dans la barre de favoris (ne cliquez pas ici)", 5000); },
+  exp: () => { const b = new Blob([JSON.stringify({ app: "ordonnances-orl", v: 1, at: new Date().toISOString(), ordos: DB.ordos, settings: DB.settings }, null, 1)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `ordonnances-${todayIso()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
+  wipe: () => { if (!confirm("Effacer TOUTES les ordonnances de ce navigateur ? (exportez une sauvegarde avant)")) return; DB.ordos = []; DB.queue = []; save(); render(); }
+};
+function syncCompose(){ const c = UI.compose; if (!c || !$("#c_texte")) return; c.texte = $("#c_texte").value; c.patient = $("#c_pat").value; c.date = $("#c_date").value; }
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]"); if (!el) { const n = e.target.closest(".navb"); if (n){ ACTIONS.nav(n); } return; }
+  const f = ACTIONS[el.dataset.act]; if (f) f(el, e);
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "q"){ UI.q = e.target.value; UI.sel = 0; const pos = e.target.selectionStart; render(); const s = $("#q"); s.setSelectionRange(pos, pos); }
+  else if (e.target.closest("#c_texte,#c_pat,#c_date")) syncCompose();
+  else if (e.target.dataset.qf){ const it = qSync(e.target); if (it){ clearTimeout(qSync.h); qSync.h = setTimeout(save, 400); } }
+});
+document.addEventListener("keydown", e => {
+  if (e.target.id !== "q") return;
+  const R = search(UI.q, UI.tag); if (!R.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); UI.sel = Math.max(0, Math.min(R.length - 1, UI.sel + (e.key === "ArrowDown" ? 1 : -1))); render(); $(".card.sel")?.scrollIntoView({ block: "nearest" }); }
+  else if (e.key === "Enter"){ e.preventDefault(); const o = R[UI.sel]; used(o); copyText(o.texte); }
+});
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.id === "f_pdf" && t.files.length) importPdfs([...t.files]);
+  else if (t.id === "f_img" && t.files.length) importImages([...t.files]);
+  else if (t.id === "f_json" && t.files[0]) importBackup(t.files[0]);
+});
+/* glisser-déposer : PDF et images, n'importe où dans la page */
+document.addEventListener("dragover", e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === "file")){ e.preventDefault(); $$(".drop").forEach(d => d.classList.add("over")); } });
+document.addEventListener("dragleave", e => { if (!e.relatedTarget) $$(".drop").forEach(d => d.classList.remove("over")); });
+document.addEventListener("drop", e => {
+  const F = [...(e.dataTransfer?.files || [])]; if (!F.length) return; e.preventDefault(); $$(".drop").forEach(d => d.classList.remove("over"));
+  const pdf = F.filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)), img = F.filter(f => /^image\//.test(f.type)), js = F.filter(f => /\.json$/i.test(f.name));
+  if (UI.view !== "import" && (pdf.length || img.length)){ UI.view = "import"; render(); }
+  if (pdf.length) importPdfs(pdf); if (img.length) importImages(img); if (js.length) importBackup(js[0]);
+});
+
+/* ---------- busy / progression ---------- */
+function busy(t, p){ const b = $("#busy"); if (!b) return; if (t == null){ b.hidden = true; return; } b.hidden = false; $("#busyt").textContent = t; $("#busyp").style.width = Math.round((p || 0) * 100) + "%"; }
+function loadScript(src){ return new Promise((ok, ko) => { if ([...document.scripts].some(s => s.src === src)) return ok(); const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => ko(new Error("Chargement impossible : " + src)); document.head.appendChild(s); }); }
+
+/* ---------- 2. PDF ---------- */
+async function pdfLib(){ await loadScript(PDFJS_URL); window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; return window.pdfjsLib; }
+function pdfLines(items){
+  const L = [];
+  for (const it of items){ if (!it.str || !it.str.trim()) { continue; } const x = it.transform[4], y = it.transform[5], h = Math.abs(it.transform[3]) || 10;
+    let line = L.find(l => Math.abs(l.y - y) < Math.max(2, h * .45)); if (!line){ line = { y, h, parts: [] }; L.push(line); } line.parts.push({ x, w: it.width || 0, s: it.str }); }
+  L.sort((a, b) => b.y - a.y);
+  const out = []; let prev = null;
+  for (const l of L){
+    l.parts.sort((a, b) => a.x - b.x);
+    let s = "", end = null; for (const p of l.parts){ if (end != null && p.x - end > l.h * .25 && !/\s$/.test(s) && !/^\s/.test(p.s)) s += p.x - end > l.h * 3 ? "    " : " "; s += p.s; end = p.x + p.w; }
+    if (prev && prev.y - l.y > Math.max(prev.h, l.h) * 1.9) out.push("");
+    out.push(s.replace(/\s{5,}/g, "    ").trim()); prev = l;
+  }
+  return out.join("\n");
+}
+async function pdfText(buf, onPage){
+  const lib = await pdfLib(); const doc = await lib.getDocument({ data: buf }).promise; const pages = [];
+  for (let i = 1; i <= doc.numPages; i++){
+    const pg = await doc.getPage(i); const tc = await pg.getTextContent(); let t = pdfLines(tc.items);
+    if (t.replace(/\s/g, "").length < 20){ /* PDF scanné : rendu de la page puis OCR */
+      const vp = pg.getViewport({ scale: 2.5 }); const cv = document.createElement("canvas"); cv.width = vp.width; cv.height = vp.height;
+      await pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise; t = await ocr(cv, p => onPage && onPage(i, doc.numPages, p));
+    }
+    pages.push(t); onPage && onPage(i, doc.numPages, 1);
+  }
+  return pages.join("\n\n");
+}
+async function importPdfs(files){
+  let n = 0;
+  for (let k = 0; k < files.length; k++){
+    const f = files[k];
+    try { busy(`PDF ${k + 1}/${files.length} : ${f.name}`, k / files.length);
+      const t = await pdfText(await f.arrayBuffer(), (i, N) => busy(`PDF ${k + 1}/${files.length} : ${f.name} (page ${i}/${N})`, (k + i / N) / files.length));
+      if (t.trim()){ enqueue({ raw: t, src: "pdf", nom: f.name }); n++; } else toast(`${f.name} : aucun texte trouvé`);
+    } catch (e){ toast(`${f.name} : ${e.message}`, 6000); }
+  }
+  busy(null); render(); if (n) toast(`${n} ordonnance(s) à vérifier`);
+}
+
+/* ---------- 3. capture d'écran + OCR ---------- */
+let TESS = null;
+async function ocr(img, onp){
+  await loadScript(TESS_URL);
+  if (!TESS){ TESS = await window.Tesseract.createWorker("fra", 1, { logger: m => { if (m.status === "recognizing text" && ocr.cb) ocr.cb(m.progress); } });
+    await TESS.setParameters({ preserve_interword_spaces: "1", tessedit_pageseg_mode: "6" }); }
+  ocr.cb = onp; const { data } = await TESS.recognize(img); ocr.cb = null;
+  return ocrFix(data.text || "");
+}
+/* corrections usuelles de l'OCR sur des ordonnances */
+function ocrFix(t){
+  return String(t).replace(/[|]/g, "l").replace(/(\d)\s?[oO](?=\s?(mg|g|ml)\b)/g, "$10").replace(/\b(\d+)\s?rng\b/g, "$1 mg").replace(/\b(\d+)\s?mI\b/g, "$1 ml").replace(/\b(\d+)\s?ug\b/g, "$1 µg")
+    .replace(/[“”«»]/g, '"').replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n");
+}
+/* prépare l'image : agrandit les petites captures, gris + contraste */
+function prepCanvas(src, r){
+  const sw = r ? r.w : src.naturalWidth || src.width, sh = r ? r.h : src.naturalHeight || src.height;
+  const k = sw < 1400 ? Math.min(3, 1400 / sw) : 1; const c = document.createElement("canvas"); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+  const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(src, r ? r.x : 0, r ? r.y : 0, sw, sh, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+  for (let i = 0; i < p.length; i += 4){ let v = .299 * p[i] + .587 * p[i + 1] + .114 * p[i + 2]; v = v > 200 ? 255 : v < 90 ? 0 : (v - 90) * 255 / 110; p[i] = p[i + 1] = p[i + 2] = v; }
+  g.putImageData(d, 0, 0); return c;
+}
+const fileUrl = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(f); });
+const imgOf = url => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error("image illisible")); i.src = url; });
+function thumbOf(img){ const k = Math.min(1, 320 / img.naturalWidth); const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", .6); }
+async function ocrImage(img, r, label){
+  busy(`${label} : lecture du texte (OCR)…`, 0);
+  const t = await ocr(prepCanvas(img, r), p => busy(`${label} : lecture du texte (OCR)…`, p));
+  return t;
+}
+/* plusieurs images (glissées / choisies) : OCR de chaque image entière */
+async function importImages(files){
+  if (files.length === 1) return cropDialog(await imgOf(await fileUrl(files[0])), files[0].name);
+  let n = 0;
+  for (let k = 0; k < files.length; k++){
+    try { const img = await imgOf(await fileUrl(files[k])); const t = await ocrImage(img, null, `Image ${k + 1}/${files.length}`);
+      if (t.trim()){ enqueue({ raw: t, src: "capture", nom: files[k].name, thumb: thumbOf(img) }); n++; } }
+    catch (e){ toast(`${files[k].name} : ${e.message}`, 6000); }
+  }
+  busy(null); render(); if (n) toast(`${n} ordonnance(s) à vérifier`);
+}
+/* une capture collée : recadrage sur l'ordonnance (glisser un rectangle), puis OCR */
+function cropDialog(img, nom = "capture"){
+  const ov = document.createElement("div"); ov.className = "admov";
+  ov.innerHTML = `<div class="admbar"><b>Capture d'écran</b><span class="muted" style="color:var(--muted)">Tracez un rectangle autour du texte de l'ordonnance (sans le nom du patient si possible), ou lisez toute l'image.</span><span style="flex:1"></span>
+    <button class="btn primary" data-k="zone" disabled>Lire la zone</button><button class="btn" data-k="all">Lire toute l'image</button><button class="btn" data-k="no">Annuler</button></div>
+    <div class="admstage"><div class="admimgwrap"><img alt=""><div class="admsel" hidden></div></div></div>`;
+  document.body.appendChild(ov);
+  const im = $("img", ov), wrap = $(".admimgwrap", ov), sel = $(".admsel", ov), bz = $('[data-k="zone"]', ov); im.src = img.src;
+  let st = null, R = null;
+  const pt = e => { const b = wrap.getBoundingClientRect(); return { x: Math.max(0, Math.min(b.width, e.clientX - b.left)), y: Math.max(0, Math.min(b.height, e.clientY - b.top)) }; };
+  wrap.addEventListener("pointerdown", e => { st = pt(e); wrap.setPointerCapture(e.pointerId); sel.hidden = false; Object.assign(sel.style, { left: st.x + "px", top: st.y + "px", width: 0, height: 0 }); });
+  wrap.addEventListener("pointermove", e => { if (!st) return; const p = pt(e); R = { x: Math.min(st.x, p.x), y: Math.min(st.y, p.y), w: Math.abs(p.x - st.x), h: Math.abs(p.y - st.y) };
+    Object.assign(sel.style, { left: R.x + "px", top: R.y + "px", width: R.w + "px", height: R.h + "px" }); });
+  wrap.addEventListener("pointerup", () => { st = null; bz.disabled = !(R && R.w > 12 && R.h > 12); });
+  const close = () => { ov.remove(); document.removeEventListener("keydown", kd, true); };
+  const kd = e => { if (e.key === "Escape"){ e.preventDefault(); close(); } else if (e.key === "Enter"){ e.preventDefault(); go(!bz.disabled); } };
+  document.addEventListener("keydown", kd, true);
+  const go = async zone => {
+    let r = null; if (zone && R){ const k = img.naturalWidth / wrap.getBoundingClientRect().width; r = { x: R.x * k, y: R.y * k, w: R.w * k, h: R.h * k }; }
+    close(); if (UI.view !== "import"){ UI.view = "import"; render(); }
+    try { const t = await ocrImage(img, r, nom); busy(null);
+      if (!t.trim()) return toast("Aucun texte lu sur cette capture", 5000);
+      let th = img; if (r){ const c = document.createElement("canvas"); c.width = r.w; c.height = r.h; c.getContext("2d").drawImage(img, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h); th = await imgOf(c.toDataURL()); }
+      enqueue({ raw: t, src: "capture", nom: nom === "capture" ? "" : nom, thumb: thumbOf(th) }); render(); toast("Ordonnance lue : vérifiez-la ci-dessous");
+    } catch (e){ busy(null); toast("OCR impossible : " + e.message, 7000); }
+  };
+  ov.addEventListener("click", e => { const k = e.target.dataset.k; if (k === "no") close(); else if (k === "zone") go(true); else if (k === "all") go(false); });
+}
+/* collage : image (capture) ou texte « ORDOS: » du favori, ou texte brut sur la page Importer */
+document.addEventListener("paste", e => {
+  const cd = e.clipboardData; if (!cd) return;
+  const t = cd.getData("text/plain");
+  if (t && /^\s*ORDOS:/.test(t)){ e.preventDefault(); ordoPasteText(t); return; }
+  const f = [...cd.items].find(i => i.kind === "file" && /^image\//.test(i.type));
+  if (f && !e.target.closest("textarea,input")){ e.preventDefault(); const file = f.getAsFile(); fileUrl(file).then(imgOf).then(img => cropDialog(img)); return; }
+  if (t && UI.view === "import" && !e.target.closest("textarea,input") && t.trim().length > 15){ e.preventDefault(); enqueue({ raw: t, src: "favori", nom: "texte collé" }); render(); toast("Texte collé : vérifiez-le ci-dessous"); }
+});
+
+/* ---------- sauvegarde ---------- */
+async function importBackup(file){
+  try { const d = JSON.parse(await file.text()); const L = Array.isArray(d) ? d : d.ordos; if (!Array.isArray(L)) throw new Error("fichier non reconnu");
+    let n = 0; for (const o of L){ if (!o || !o.texte || findDup(o.texte)) continue; DB.ordos.push({ id: uid(), titre: o.titre || guessTitle(o.texte), texte: String(o.texte), tags: splitTags(o.tags || []), src: o.src || "sauvegarde", date: o.date || "", created: o.created || Date.now(), used: o.used || 0, fav: !!o.fav }); n++; }
+    if (d.settings && !DB.settings.entete && d.settings.entete) DB.settings.entete = d.settings.entete;
+    save(); render(); toast(`${n} ordonnance(s) ajoutée(s)`);
+  } catch (e){ toast("Sauvegarde illisible : " + e.message, 6000); }
+}
+
+/* =====================================================================
+   Favori « → Ordonnances » (bookmarklet) : à cliquer dans l'onglet Doctolib
+   (pro.doctolib.fr), sur une ordonnance ouverte.
+   Ordre : 1. texte sélectionné à la souris ; 2. fenêtre (modale) ouverte au
+   premier plan ; 3. zone principale de la page. Il lit le TEXTE, y compris
+   les cases de saisie de l'éditeur d'ordonnance, puis l'envoie à l'onglet
+   Ordonnances (ou le copie : « ORDOS:{…} »).
+   Le favori « Diagnostic » copie la structure de la page (valeurs masquées).
+   ===================================================================== */
+const ORDO_BM_SRC = String.raw`(function(DIAG){
+var T=function(s){return String(s||'').replace(/[ \t\u00a0]+/g,' ').trim();};
+var docs=[document];try{[].forEach.call(document.querySelectorAll('iframe'),function(f){try{if(f.contentDocument&&f.contentDocument.body)docs.push(f.contentDocument);}catch(e){}});}catch(e){}
+var vis=function(e){var r=e.getBoundingClientRect();if(!(r.width>0&&r.height>0))return false;var c=getComputedStyle(e);return c.visibility!=='hidden'&&c.display!=='none'&&c.opacity!=='0';};
+var SKIP=/^(SCRIPT|STYLE|NOSCRIPT|SVG|svg|IMG|CANVAS|VIDEO|IFRAME|TEMPLATE|HEAD|NAV)$/;
+var BLOCK=/^(block|flex|grid|list-item|table|table-row|flow-root)$/;
+var walk=function(n,out){if(n.nodeType===3){out.push(n.nodeValue);return;}if(n.nodeType!==1||SKIP.test(n.tagName))return;
+ var c=getComputedStyle(n);if(c.display==='none'||c.visibility==='hidden')return;
+ var t=n.tagName;if(n.getAttribute('aria-hidden')==='true')return;
+ if(t==='BUTTON'||n.getAttribute('role')==='button'){var bt=T(n.textContent);if(bt.length<30)return;}
+ if(t==='INPUT'){if(/^(text|search|number|)$/.test(n.type)&&T(n.value))out.push('\n'+T(n.value)+'\n');return;}
+ if(t==='TEXTAREA'){if(n.value.trim())out.push('\n'+n.value+'\n');return;}
+ if(t==='SELECT'){var o=n.options[n.selectedIndex];if(o&&T(o.text))out.push(' '+T(o.text)+' ');return;}
+ if(t==='BR'){out.push('\n');return;}
+ var bl=BLOCK.test(c.display)||/^(P|DIV|LI|TR|H[1-6]|SECTION|ARTICLE|HEADER|FOOTER|UL|OL|TABLE|DT|DD)$/.test(t);
+ if(bl)out.push('\n');if(t==='TD'||t==='TH')out.push('  ');
+ for(var k=n.firstChild;k;k=k.nextSibling)walk(k,out);if(bl)out.push('\n');};
+var textOf=function(root){var o=[];walk(root,o);return o.join('').replace(/[ \t\u00a0]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{3,}/g,'\n\n').trim();};
+var dialogs=function(){var L=[];docs.forEach(function(d){[].forEach.call(d.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open],.modal,[class*=Modal],[class*=modal],[class*=Drawer],[class*=drawer]'),function(e){if(vis(e)&&T(e.textContent).length>20)L.push(e);});});
+ return L.filter(function(e){return !L.some(function(o){return o!==e&&o.contains(e);});});};
+if(DIAG){var mask=function(s){return String(s).replace(/[A-ZÀ-Ý]/g,'X').replace(/[a-zß-ÿ]/g,'x').replace(/[0-9]/g,'9');};
+ var all=[];docs.forEach(function(d){[].forEach.call(d.querySelectorAll('[role=dialog],[aria-modal=true],dialog,main,[role=main],section,article,h1,h2,h3,textarea,input,[contenteditable=true],iframe,embed,object,[class*=rescription],[class*=rdonnance],[data-testid]'),function(el){if(!vis(el))return;
+  all.push(el.tagName.toLowerCase()+(el.type?':'+el.type:'')+' | role="'+(el.getAttribute('role')||'')+'" | testid="'+(el.getAttribute('data-testid')||'').slice(0,50)+'" | classe="'+String(el.className&&el.className.baseVal!=null?el.className.baseVal:el.className||'').slice(0,70)+'" | src="'+String(el.getAttribute('src')||el.getAttribute('data')||'').replace(/\d+/g,'9').slice(0,70)+'" | texte="'+mask(T(el.value||el.textContent)).slice(0,70)+'" ('+T(el.value||el.textContent).length+' car.)');});});
+ var dl=dialogs();
+ var out='DIAGNOSTIC ORDONNANCE '+location.host+location.pathname.replace(/\d+/g,'9')+'\nIframes : '+document.querySelectorAll('iframe').length+' (lisibles : '+(docs.length-1)+')\nFenêtres au premier plan : '+dl.length+'\nTexte trouvé (masqué) :\n'+mask((dl.length?textOf(dl[dl.length-1]):textOf(document.querySelector('main,[role=main]')||document.body)).slice(0,1500))+'\n\nÉléments :\n'+all.slice(0,250).join('\n');
+ copy(out,'Diagnostic copié (valeurs masquées) : collez-le à Claude.');return;}
+var txt='',mode='';
+docs.forEach(function(d){if(txt)return;try{var s=d.getSelection&&d.getSelection();var v=s?String(s):'';if(T(v).length>15){txt=v;mode='sélection';}}catch(e){}});
+if(!txt){var dl=dialogs();if(dl.length){txt=textOf(dl[dl.length-1]);mode='fenêtre';}}
+if(!txt){var m=null;docs.forEach(function(d){if(!m){var x=d.querySelector('main,[role=main]');if(x&&vis(x))m=x;}});txt=textOf(m||document.body);mode='page';}
+txt=String(txt||'').replace(/\r/g,'').trim();
+if(txt.length<15){note('Aucune ordonnance lisible ici. Ouvrez l\u2019ordonnance, ou sélectionnez son texte à la souris, puis recliquez. Si c\u2019est un PDF affiché, téléchargez-le et glissez-le dans Ordonnances (ou faites une capture d\u2019écran).',true);return;}
+if(txt.length>20000)txt=txt.slice(0,20000);
+var r={texte:txt,mode:mode,titre:T(document.title).slice(0,80),at:Date.now(),src:'doctolib'};
+var sent=false,O=null;try{O=window.opener;if(O&&!O.closed){O.postMessage({ordos:r},'*');sent=true;}}catch(e){}
+var back=function(){if(!sent)return;try{O.focus();}catch(e){}};
+var nl=txt.split('\n').filter(function(l){return T(l);}).length;
+copy('ORDOS:'+JSON.stringify(r),'Ordonnance '+(sent?'envoyée':'copiée')+' ('+mode+', '+nl+' lignes). '+(sent?'Vérifiez-la dans Ordonnances.':'Revenez sur Ordonnances (ou Cmd+V / Ctrl+V).'));
+function note(t,bad){var b=document.createElement('div');b.textContent=t;b.style.cssText='position:fixed;z-index:2147483647;left:50%;top:16px;transform:translateX(-50%);max-width:560px;padding:12px 16px;border-radius:8px;font:14px -apple-system,Segoe UI,Arial,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25);color:#fff;background:'+(bad?'#a3261d':'#1f4e66');document.body.appendChild(b);setTimeout(function(){b.remove();},bad?9000:6000);}
+function copy(t,msg){var ok=function(){note(msg,false);back();},ko=function(){if(sent){note(msg,false);back();return;}var a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;left:-9999px';document.body.appendChild(a);a.select();var s=false;try{s=document.execCommand('copy');}catch(e){}a.remove();s?ok():note('Copie impossible : autorisez le presse-papiers pour ce site.',true);};
+ try{navigator.clipboard.writeText(t).then(ok,ko);}catch(e){ko();}}
+})`;
+const ordoBookmarklet = diag => "javascript:" + encodeURIComponent(`${ORDO_BM_SRC}(${diag ? "true" : "false"});void 0`);
+
+/* ---------- réception du favori ---------- */
+const ORDIMP = { win: null, pending: 0, last: "" };
+try { if (!window.name || window.name === "doctolib") window.name = "ordos"; } catch (e){}
+function doctolibOpenTab(){
+  const url = DB.settings.doctolibUrl || DOCTOLIB_URL;
+  let w = ORDIMP.win && !ORDIMP.win.closed ? ORDIMP.win : null;
+  if (!w){ w = window.open("", "doctolib"); let blank = false; try { blank = !w || w.location.href === "about:blank"; } catch (e){ blank = false; } if (w && blank) w.location.href = url; }
+  if (!w){ toast("Autorisez les fenêtres pop-up pour cette page (icône dans la barre d'adresse), puis recliquez sur « Ouvrir Doctolib »", 8000); return null; }
+  ORDIMP.win = w; try { w.focus(); } catch (e){}
+  return w;
+}
+function ordoReceive(d){
+  if (!d || typeof d.texte !== "string" || !d.texte.trim()) return false;
+  const key = String(d.at || "") + d.texte.length; if (ORDIMP.lastKey === key) return true; ORDIMP.lastKey = key;
+  const it = enqueue({ raw: d.texte, src: "favori", nom: d.mode ? `Doctolib (${d.mode})` : "Doctolib" });
+  try { window.focus(); } catch (e){}
+  UI.view = "import"; render();
+  const box = $(`[data-qid="${it.id}"]`); if (box){ box.scrollIntoView({ block: "center" }); $('[data-qf="titre"]', box)?.select(); }
+  toast(findDup(it.texte) ? "Cette ordonnance est déjà dans la bibliothèque" : "Ordonnance reçue de Doctolib : vérifiez le titre puis enregistrez", 6000);
+  return true;
+}
+function ordoPasteText(txt){
+  const m = /^ORDOS:(\{[\s\S]*\})\s*$/.exec(String(txt || "").trim()); if (!m) return false;
+  let d; try { d = JSON.parse(m[1]); } catch (e){ return false; }
+  ORDIMP.last = m[1]; return ordoReceive(d);
+}
+window.addEventListener("message", e => {
+  const d = e.data && e.data.ordos; if (!d || typeof d !== "object") return;
+  if (ORDIMP.win && e.source && e.source !== ORDIMP.win && !/doctolib/i.test(e.origin)) return;
+  ORDIMP.last = JSON.stringify(d); ordoReceive(d);
+});
+async function ordoCheckClipboard(){
+  if (!ORDIMP.pending || Date.now() - ORDIMP.pending > 30 * 60000 || document.hidden) return;
+  try { const t = await navigator.clipboard.readText(); const m = /^ORDOS:(\{[\s\S]*\})\s*$/.exec(String(t || "").trim()); if (m && m[1] !== ORDIMP.last) ordoPasteText(t); } catch (e){}
+}
+document.addEventListener("visibilitychange", () => setTimeout(ordoCheckClipboard, 150));
+window.addEventListener("focus", () => setTimeout(ordoCheckClipboard, 150));
+
+/* ---------- démarrage ---------- */
+document.body.insertAdjacentHTML("beforeend", `<datalist id="taglist"></datalist>`);
+const fillTags = () => { const d = $("#taglist"); if (d) d.innerHTML = allTags().map(t => `<option value="${esc(t)}">`).join(""); };
+const _render = render; render = function(){ _render(); fillTags(); };
+if (DB.queue.length && !DB.ordos.length) UI.view = "import";
+render();
+/* hors connexion : le service worker de Bloc ORL (même dossier) garde déjà les polices et pdf.js */
+</script>
+</body></html>
