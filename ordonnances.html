@@ -127,7 +127,7 @@ mark{background:#ffe27a;border-radius:2px;padding:0 1px}
    Les lignes d'identité du patient et l'en-tête du médecin sont retirées
    avant l'enregistrement (visibles et récupérables dans la vérification).
    ===================================================================== */
-const VERSION = "1.1";
+const VERSION = "1.2";
 const KEY = "ordos-orl-v1";
 const DOCTOLIB_URL = "https://pro.doctolib.fr/";
 const TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
@@ -184,15 +184,22 @@ const RX = {
     /\b(imprime|genere|edite) le\b/, /\bqr ?code\b/, /\ben cas d urgence\b/, /\bappeler le 15\b/,
     /^prescriptions? relatives? au traitement de l affection/, /^prescriptions? sans rapport avec l affection/, /^\(?maladies? intercurrentes?\)?$/,
     /^(imprimer|telecharger|envoyer|modifier|supprimer|fermer|annuler|valider|enregistrer|ajouter( un medicament| une ligne)?|apercu|partager|dupliquer)$/,
-    /^(x|×|✕|…|\.\.\.|-+|_+|=+|\*+)$/
+    /^(x|×|✕|…|\.\.\.|-+|_+|=+|\*+)$/,
+    /* interface de Doctolib (menus, page « Gestion des modèles », éditeur d'ordonnance) */
+    /^(agenda|parametres|accueil|messagerie.*|gestion des modeles|logo,? en.tete et pied de page|ordonnance pharmacie|ordonnances?|ald|hors ald|ns|non substituable|substituer.*|duree de l ordonnance|commentaire de l ordonnance|medicaments? prescrits?|prescriptions? libres?|ajouter des produits|ajout de l ordonnance|modification de l ordonnance|patients?|comptes? rendus?|courriers?|certificats?|documents?|modeles?)$/,
+    /^les alertes affichees/, /^les donnees suivantes/, /\bdoses? par prises?\b/, /\bintervalles? entre les prises\b/, /^taper .*entree/, /^appuyer .*entree/, /^rechercher\b/
   ]
 };
 function cleanText(raw, opts = {}){
   const ent = (DB.settings.entete || "").split(/\n/).map(l => norm(l).replace(/[^a-z0-9@ ]+/g, " ").replace(/\s+/g, " ").trim()).filter(l => l.length > 3);
   const pat = (opts.patient || []).map(norm).filter(x => x.length > 2);
   const lines = String(raw || "").replace(/\r/g, "").replace(/[ \t\u00a0]+/g, " ").split("\n").map(l => l.trim());
-  const out = [], ret = []; let date = "";
-  for (const l of lines){
+  const out = [], ret = []; let date = "", titre = "";
+  for (let i = 0; i < lines.length; i++){
+    const l = lines[i];
+    /* « Titre du modèle » suivi du titre (page Gestion des modèles de Doctolib) */
+    if (/^(titre|nom) du modele\s*:?$/.test(norm(l))){ ret.push({ l, why: "mention" }); let j = i + 1; while (j < lines.length && !lines[j]) j++;
+      if (j < lines.length && lines[j].length < 90){ titre = lines[j]; ret.push({ l: lines[j], why: "titre" }); i = j; } continue; }
     if (!l){ if (out.length && out[out.length - 1] !== "") out.push(""); continue; }
     const n = norm(l).replace(/[’']/g, " ").replace(/\s+/g, " ").trim();
     const nn = n.replace(/[^a-z0-9@ ]+/g, " ").replace(/\s+/g, " ").trim();
@@ -205,13 +212,16 @@ function cleanText(raw, opts = {}){
     else if (l.length < 90 && RX.medecin.some(r => r.test(n)) && !/\b(\d+\s*(mg|g|ml|ui|µg|mcg)|cp|comprime|gelule|sachet|flacon|pulverisation|gouttes?|fois par jour|pendant|qsp)\b/.test(n)) why = "médecin";
     else if (RX.bruit.some(r => r.test(n))) why = "mention";
     if (why){ ret.push({ l, why }); continue; }
+    /* durée (« pendant 30 jours ») séparée de la posologie : on la met au bout de la posologie */
+    if (/^(pendant|durant|qsp|a renouveler)\b/.test(n)){ let k = out.length - 1; while (k >= 0 && out[k] === "") k--;
+      if (k >= 0 && /^(\d|un |une |prendre|appliquer|instiller|matin|le matin|le soir)/.test(norm(out[k])) && !/\b(pendant|durant|qsp)\b/.test(norm(out[k]))){ out.length = k + 1; out[k] += " " + l; continue; } }
     /* posologie séparée de son médicament par une ligne vide (OCR, éditeur Doctolib) : on la recolle */
     if (out.length > 1 && out[out.length - 1] === "" && /^(\d|un |une |prendre|appliquer|instiller|matin|le matin|le soir|pendant|qsp|a renouveler)/.test(n) && !/^(\d|un |une |prendre|appliquer|instiller|pendant|qsp)/.test(norm(out[out.length - 2]))) out.pop();
     out.push(l);
   }
   while (out.length && out[0] === "") out.shift();
   while (out.length && out[out.length - 1] === "") out.pop();
-  return { texte: out.join("\n"), retirees: ret, date };
+  return { texte: out.join("\n"), retirees: ret, date, titre };
 }
 function guessTitle(t){
   const l = String(t || "").split("\n").map(x => x.trim()).find(x => x.length > 2) || "Ordonnance";
@@ -223,7 +233,7 @@ function findDup(t){ const k = keyOf(t); return k ? DB.ordos.find(o => keyOf(o.t
 /* ---------- file d'attente « À vérifier » ---------- */
 function enqueue({ raw, src, thumb = "", nom = "" }){
   const c = cleanText(raw);
-  const it = { id: uid(), src, nom, raw, texte: c.texte, retirees: c.retirees, date: c.date, titre: guessTitle(c.texte), tags: "", thumb, at: Date.now() };
+  const it = { id: uid(), src, nom, raw, texte: c.texte, retirees: c.retirees, date: c.date, titre: c.titre || guessTitle(c.texte), tags: c.titre ? "modèle doctolib" : "", thumb, at: Date.now() };
   DB.queue.push(it); save(); return it;
 }
 function saveItem(it){
@@ -627,7 +637,7 @@ if(!txt){var m=null;docs.forEach(function(d){if(!m){var x=d.querySelector('main,
 txt=String(txt||'').replace(/\r/g,'').trim();
 if(txt.length<15){note('Aucune ordonnance lisible ici. Ouvrez l\u2019ordonnance, ou sélectionnez son texte à la souris, puis recliquez. Si c\u2019est un PDF affiché, téléchargez-le et glissez-le dans Ordonnances (ou faites une capture d\u2019écran).',true);return;}
 if(txt.length>20000)txt=txt.slice(0,20000);
-var r={texte:txt,mode:mode,titre:titre||'',page:T(document.title).slice(0,80),at:Date.now(),src:'doctolib'};
+var r={v:2,texte:txt,mode:mode,titre:titre||'',page:T(document.title).slice(0,80),at:Date.now(),src:'doctolib'};
 var sent=false,O=null;try{O=window.opener;if(O&&!O.closed){O.postMessage({ordos:r},'*');sent=true;}}catch(e){}
 var back=function(){};
 var nl=txt.split('\n').filter(function(l){return T(l);}).length;
@@ -654,6 +664,7 @@ function ordoReceive(d){
   const key = String(d.at || "") + d.texte.length; if (ORDIMP.lastKey === key) return true; ORDIMP.lastKey = key;
   const it = enqueue({ raw: d.texte, src: "favori", nom: d.mode ? `Doctolib (${d.mode})` : "Doctolib" });
   if (d.titre){ it.titre = String(d.titre).slice(0, 90); it.tags = "modèle doctolib"; save(); }
+  if (!d.v) setTimeout(() => toast("Ancien favori : dans Réglages, glissez de nouveau « → Ordonnances » dans la barre de favoris (lecture plus propre des modèles)", 9000), 6500);
   UI.view = "import"; render();
   const box = $(`[data-qid="${it.id}"]`); if (box){ box.scrollIntoView({ block: "center" }); $('[data-qf="titre"]', box)?.select(); }
   toast(findDup(it.texte) ? "Cette ordonnance est déjà dans la bibliothèque" : "Ordonnance reçue de Doctolib : vérifiez le titre puis enregistrez", 6000);
