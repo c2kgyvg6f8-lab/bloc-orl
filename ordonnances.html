@@ -127,7 +127,7 @@ mark{background:#ffe27a;border-radius:2px;padding:0 1px}
    Les lignes d'identité du patient et l'en-tête du médecin sont retirées
    avant l'enregistrement (visibles et récupérables dans la vérification).
    ===================================================================== */
-const VERSION = "1.3";
+const VERSION = "1.4";
 const KEY = "ordos-orl-v1";
 const DOCTOLIB_URL = "https://pro.doctolib.fr/";
 const TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
@@ -233,14 +233,27 @@ function findDup(t){ const k = keyOf(t); return k ? DB.ordos.find(o => keyOf(o.t
 /* ---------- file d'attente « À vérifier » ---------- */
 function enqueue({ raw, src, thumb = "", nom = "" }){
   const c = cleanText(raw);
-  const it = { id: uid(), src, nom, raw, texte: c.texte, retirees: c.retirees, date: c.date, titre: c.titre || guessTitle(c.texte), tags: c.titre ? "modèle doctolib" : "", thumb, at: Date.now() };
+  const it = { id: uid(), src, nom, raw, texte: c.texte, retirees: c.retirees, date: c.date, titre: c.titre || guessTitle(c.texte), tags: autoTags(c.titre || guessTitle(c.texte), c.texte).join(", "), thumb, at: Date.now() };
   DB.queue.push(it); save(); return it;
 }
 function saveItem(it){
   const texte = String(it.texte || "").trim(); if (!texte){ toast("Ordonnance vide : rien à enregistrer"); return false; }
   const d = findDup(texte); if (d){ DB.queue = DB.queue.filter(x => x.id !== it.id); save(); toast(`Déjà dans la bibliothèque : « ${d.titre} »`); return true; }
-  DB.ordos.push({ id: uid(), titre: (it.titre || guessTitle(texte)).trim(), texte, tags: splitTags(it.tags), src: it.src, date: it.date || "", created: Date.now(), used: 0, fav: false });
+  DB.ordos.push({ id: uid(), titre: (it.titre || guessTitle(texte)).trim(), texte, tags: splitTags([...splitTags(it.tags), ...autoTags((it.titre || guessTitle(texte)).trim(), texte)]), src: it.src, date: it.date || "", created: Date.now(), used: 0, fav: false });
   DB.queue = DB.queue.filter(x => x.id !== it.id); save(); return true;
+}
+/* mots-clés automatiques : mots du titre, nom du médicament (DCI) et marque entre parenthèses
+   ex. « allergo AERIUS » + « DESLORATADINE 5 mg cp (AERIUS) » → allergo, aerius, desloratadine */
+const TAG_STOP = new Set("de du des la le les un une et ou en au aux a pour par avec sans sur sous dans mg ml cp cpr gel sol inj susp pdre buv mcg ug µg ui dose doses comprime comprimes gelule gelules sachet sachets flacon solution poudre suspension nasale auriculaire buvable orale orodispersible pellicule pellicules secable creme pommade collyre spray gouttes non substituable ald biogaran arrow mylan sandoz teva viatris zentiva cristers zydus ranbaxy almus accord evolugen bgr substitution".split(" "));
+function autoTags(titre, texte){
+  const T = [], add = w => { w = norm(w).replace(/[^a-z0-9-]+/g, "").replace(/^-+|-+$/g, ""); if (w.length >= 3 && !TAG_STOP.has(w) && !/^\d/.test(w) && !T.includes(w)) T.push(w); };
+  String(titre || "").split(/[\s,;/()+'’.]+/).forEach(add);
+  for (const l of String(texte || "").split("\n")){
+    const n = norm(l).trim(); if (!n || /^(\d|un |une |prendre|appliquer|instiller|pendant|durant|qsp|a renouveler|matin|le matin|le soir)/.test(n)) continue;
+    const m = /^([^\d(]{3,}?)\s*(\d|\(|$)/.exec(l.trim()); if (m) m[1].split(/[\s,;/+'’.]+/).forEach(add);
+    (l.match(/\(([^)]+)\)/g) || []).forEach(x => x.slice(1, -1).split(/[\s,;/+'’.]+/).forEach(add));
+  }
+  return T;
 }
 const splitTags = s => (Array.isArray(s) ? s : String(s || "").split(/[,;#]/)).map(x => x.trim().toLowerCase()).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i);
 const allTags = () => { const m = new Map(); DB.ordos.forEach(o => (o.tags || []).forEach(t => m.set(t, (m.get(t) || 0) + 1))); return [...m.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]); };
@@ -664,7 +677,7 @@ function ordoReceive(d){
   const key = String(d.at || "") + d.texte.length; if (ORDIMP.lastKey === key) return true; ORDIMP.lastKey = key;
   const it = enqueue({ raw: d.texte, src: "favori", nom: d.mode ? `Doctolib (${d.mode})` : "Doctolib" });
   /* ancien favori (sans v) : son « titre » était le titre de l'onglet (« Doctolib – Paramètres »), on l'ignore */
-  if (d.v && d.titre && !/doctolib/i.test(d.titre)){ it.titre = String(d.titre).slice(0, 90); it.tags = "modèle doctolib"; save(); }
+  if (d.v && d.titre && !/doctolib/i.test(d.titre)){ it.titre = String(d.titre).slice(0, 90); it.tags = autoTags(it.titre, it.texte).join(", "); save(); }
   if (!d.v) setTimeout(() => toast("Ancien favori : dans Réglages, glissez de nouveau « → Ordonnances » dans la barre de favoris (lecture plus propre des modèles)", 9000), 6500);
   UI.view = "import"; render();
   const box = $(`[data-qid="${it.id}"]`); if (box){ box.scrollIntoView({ block: "center" }); $('[data-qf="titre"]', box)?.select(); }
@@ -692,6 +705,10 @@ window.addEventListener("focus", () => setTimeout(ordoCheckClipboard, 150));
 document.body.insertAdjacentHTML("beforeend", `<datalist id="taglist"></datalist>`);
 const fillTags = () => { const d = $("#taglist"); if (d) d.innerHTML = allTags().map(t => `<option value="${esc(t)}">`).join(""); };
 const _render = render; render = function(){ _render(); fillTags(); };
+/* v1.4 : l'ancien mot-clé « modèle doctolib » est remplacé par les mots du titre, du médicament et de la DCI */
+DB.ordos.forEach(o => { if ((o.tags || []).includes("modèle doctolib")) o.tags = splitTags([...o.tags.filter(t => t !== "modèle doctolib"), ...autoTags(o.titre, o.texte)]); });
+DB.queue.forEach(q => { if (/modèle doctolib/.test(q.tags || "")) q.tags = autoTags(q.titre, q.texte).join(", "); });
+save();
 if (DB.queue.length && !DB.ordos.length) UI.view = "import";
 render();
 /* hors connexion : le service worker de Bloc ORL (même dossier) garde déjà les polices et pdf.js */
