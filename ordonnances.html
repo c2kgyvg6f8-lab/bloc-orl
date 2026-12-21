@@ -127,7 +127,7 @@ mark{background:#ffe27a;border-radius:2px;padding:0 1px}
    Les lignes d'identité du patient et l'en-tête du médecin sont retirées
    avant l'enregistrement (visibles et récupérables dans la vérification).
    ===================================================================== */
-const VERSION = "1.2";
+const VERSION = "1.3";
 const KEY = "ordos-orl-v1";
 const DOCTOLIB_URL = "https://pro.doctolib.fr/";
 const TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
@@ -663,7 +663,8 @@ function ordoReceive(d){
   if (!d || typeof d.texte !== "string" || !d.texte.trim()) return false;
   const key = String(d.at || "") + d.texte.length; if (ORDIMP.lastKey === key) return true; ORDIMP.lastKey = key;
   const it = enqueue({ raw: d.texte, src: "favori", nom: d.mode ? `Doctolib (${d.mode})` : "Doctolib" });
-  if (d.titre){ it.titre = String(d.titre).slice(0, 90); it.tags = "modèle doctolib"; save(); }
+  /* ancien favori (sans v) : son « titre » était le titre de l'onglet (« Doctolib – Paramètres »), on l'ignore */
+  if (d.v && d.titre && !/doctolib/i.test(d.titre)){ it.titre = String(d.titre).slice(0, 90); it.tags = "modèle doctolib"; save(); }
   if (!d.v) setTimeout(() => toast("Ancien favori : dans Réglages, glissez de nouveau « → Ordonnances » dans la barre de favoris (lecture plus propre des modèles)", 9000), 6500);
   UI.view = "import"; render();
   const box = $(`[data-qid="${it.id}"]`); if (box){ box.scrollIntoView({ block: "center" }); $('[data-qf="titre"]', box)?.select(); }
