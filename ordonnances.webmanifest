@@ -1,0 +1,2 @@
+{"name":"Ordonnances ORL – Dr Derkenne","short_name":"Ordonnances","start_url":"./ordonnances.html","scope":"./ordonnances","display":"standalone","background_color":"#ffffff","theme_color":"#1d5c74","lang":"fr",
+ "icons":[{"src":"ordonnances-icon-192.png","sizes":"192x192","type":"image/png"},{"src":"ordonnances-icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
