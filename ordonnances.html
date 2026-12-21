@@ -212,9 +212,9 @@ function cleanText(raw, opts = {}){
     else if (l.length < 90 && RX.medecin.some(r => r.test(n)) && !/\b(\d+\s*(mg|g|ml|ui|µg|mcg)|cp|comprime|gelule|sachet|flacon|pulverisation|gouttes?|fois par jour|pendant|qsp)\b/.test(n)) why = "médecin";
     else if (RX.bruit.some(r => r.test(n))) why = "mention";
     if (why){ ret.push({ l, why }); continue; }
-    /* durée (« pendant 30 jours ») séparée de la posologie : on la met au bout de la posologie */
+    /* durée (« pendant 30 jours ») séparée de la posologie : on la met sur la ligne juste en dessous */
     if (/^(pendant|durant|qsp|a renouveler)\b/.test(n)){ let k = out.length - 1; while (k >= 0 && out[k] === "") k--;
-      if (k >= 0 && /^(\d|un |une |prendre|appliquer|instiller|matin|le matin|le soir)/.test(norm(out[k])) && !/\b(pendant|durant|qsp)\b/.test(norm(out[k]))){ out.length = k + 1; out[k] += " " + l; continue; } }
+      if (k >= 0 && /^(\d|un |une |prendre|appliquer|instiller|matin|le matin|le soir)/.test(norm(out[k])) && !/\b(pendant|durant|qsp)\b/.test(norm(out[k]))){ out.length = k + 1; out.push(l); continue; } }
     /* posologie séparée de son médicament par une ligne vide (OCR, éditeur Doctolib) : on la recolle */
     if (out.length > 1 && out[out.length - 1] === "" && /^(\d|un |une |prendre|appliquer|instiller|matin|le matin|le soir|pendant|qsp|a renouveler)/.test(n) && !/^(\d|un |une |prendre|appliquer|instiller|pendant|qsp)/.test(norm(out[out.length - 2]))) out.pop();
     out.push(l);
@@ -623,7 +623,7 @@ if(!txt&&cards.length){var L=[];
   var tas=[].filter.call(c.querySelectorAll('textarea,input[type=text]'),function(e){return vis(e)&&T(e.value);});
   var hs=[].map.call(c.querySelectorAll('h1,h2,h3,h4'),function(h){return T(h.textContent);});
   var lines=textOf(c).split('\n').map(T).filter(function(l){if(!l||l.length<2)return false;if(hs.indexOf(l)>=0)return false;if(/:$/.test(l))return false;var n=NM(l);if(NOISE.test(n))return false;if(tas.some(function(e){return T(e.value)===l;}))return false;if(/[\u2022]/.test(l)&&tas.length)return false;return true;});
-  var name=lines[0]||'';var pos=tas.map(function(e){return T(e.value);}).join(' ');
+  var name=lines[0]||'';var pos=tas.map(function(e){return String(e.value).trim();}).join('\n');
   var ns=[].some.call(c.querySelectorAll('input[type=checkbox]'),function(x){if(!x.checked)return false;var lb=x.labels&&x.labels[0]?NM(x.labels[0].textContent):NM(x.parentElement&&x.parentElement.textContent);return /substitu|^ns$/.test(lb);});
   if(name||pos){L.push((name?name+(ns?' (non substituable)':''):'')+(name&&pos?'\n':'')+pos);}});
  txt=L.join('\n\n');mode=cards.length+' ligne(s)';
