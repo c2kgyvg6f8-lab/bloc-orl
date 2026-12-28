@@ -127,7 +127,7 @@ mark{background:#ffe27a;border-radius:2px;padding:0 1px}
    Les lignes d'identité du patient et l'en-tête du médecin sont retirées
    avant l'enregistrement (visibles et récupérables dans la vérification).
    ===================================================================== */
-const VERSION = "1.5";
+const VERSION = "1.6";
 const KEY = "ordos-orl-v1";
 const DOCTOLIB_URL = "https://pro.doctolib.fr/";
 const TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
@@ -150,8 +150,8 @@ async function copyText(text, msg = "Copié : collez dans Doctolib (Cmd+V)"){
 /* ---------- données ---------- */
 let DB = load();
 function load(){
-  try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d && Array.isArray(d.ordos)) return { settings: {}, queue: [], ...d }; } catch (e){}
-  return { v: 1, ordos: [], queue: [], settings: { entete: "", doctolibUrl: DOCTOLIB_URL, signature: "" } };
+  try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d && Array.isArray(d.ordos)) return { settings: {}, queue: [], deleted: {}, ...d }; } catch (e){}
+  return { v: 1, ordos: [], queue: [], deleted: {}, settings: { entete: "", doctolibUrl: DOCTOLIB_URL, signature: "" } };
 }
 /* demande au navigateur de ne pas effacer ces données tout seul (Safari peut vider un site non ouvert depuis 7 jours) */
 const STORE = { persisted: null };
@@ -161,8 +161,13 @@ async function askPersist(){
 }
 function save(){
   try { localStorage.setItem(KEY, JSON.stringify(DB)); askPersist(); }
-  catch (e){ toast("Enregistrement impossible : mémoire du navigateur pleine. Exportez une sauvegarde puis retirez des captures en attente.", 8000); }
+  catch (e){ toast("Enregistrement impossible : mémoire du navigateur pleine. Exportez une sauvegarde puis retirez des captures en attente.", 8000); return; }
+  if (!save.local) SYNC.later();
 }
+/* enregistre sans déclencher d'envoi (données qui viennent d'être reçues de Google Drive) */
+function saveLocal(){ save.local = true; try { save(); } finally { save.local = false; } }
+const stamp = o => { o.maj = Date.now(); return o; };
+function forget(o){ (DB.deleted ||= {})[o.id] = Date.now(); DB.ordos = DB.ordos.filter(x => x !== o); }
 const UI = { view: "recherche", q: "", tag: "", sel: 0, compose: null, editId: null };
 
 /* ---------- nettoyage du texte importé ----------
@@ -245,7 +250,7 @@ function enqueue({ raw, src, thumb = "", nom = "" }){
 function saveItem(it){
   const texte = String(it.texte || "").trim(); if (!texte){ toast("Ordonnance vide : rien à enregistrer"); return false; }
   const d = findDup(texte); if (d){ DB.queue = DB.queue.filter(x => x.id !== it.id); save(); toast(`Déjà dans la bibliothèque : « ${d.titre} »`); return true; }
-  DB.ordos.push({ id: uid(), titre: (it.titre || guessTitle(texte)).trim(), texte, tags: splitTags([...splitTags(it.tags), ...autoTags((it.titre || guessTitle(texte)).trim(), texte)]), src: it.src, date: it.date || "", created: Date.now(), used: 0, fav: false });
+  DB.ordos.push({ id: uid(), titre: (it.titre || guessTitle(texte)).trim(), texte, tags: splitTags([...splitTags(it.tags), ...autoTags((it.titre || guessTitle(texte)).trim(), texte)]), src: it.src, date: it.date || "", created: Date.now(), maj: Date.now(), used: 0, fav: false });
   DB.queue = DB.queue.filter(x => x.id !== it.id); save(); return true;
 }
 /* mots-clés automatiques : mots du titre, nom du médicament (DCI) et marque entre parenthèses
@@ -297,7 +302,7 @@ function hl(text, q){
 function render(){
   $$(".navb").forEach(b => b.classList.toggle("on", b.dataset.view === UI.view));
   const q = $("#qcnt"); q.hidden = !DB.queue.length; q.textContent = DB.queue.length;
-  $("#foot").textContent = `${DB.ordos.length} ordonnance(s) · v${VERSION}`;
+  foot();
   const m = $("#main");
   m.innerHTML = UI.view === "recherche" ? vSearch() : UI.view === "rediger" ? vCompose() : UI.view === "import" ? vImport() : vSettings();
   if (UI.view === "recherche"){ const s = $("#q"); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
@@ -305,7 +310,7 @@ function render(){
 function vSearch(){
   const R = search(UI.q, UI.tag); UI.sel = Math.min(UI.sel, Math.max(0, R.length - 1));
   const tags = allTags();
-  const lastExp = DB.settings.lastExport || 0, needExp = DB.ordos.length >= 5 && Date.now() - lastExp > 7 * 864e5;
+  const lastExp = DB.settings.lastExport || 0, needExp = !SYNC.cfg && DB.ordos.length >= 5 && Date.now() - lastExp > 7 * 864e5;
   return `<div class="row"><h1 style="flex:1">Recherche</h1><button class="btn" data-act="newOrdo">+ Nouvelle ordonnance</button></div>
   ${DB.queue.length ? `<div class="warn row"><span style="flex:1"><b>${DB.queue.length} ordonnance(s) importée(s)</b> attendent d'être enregistrées : elles n'apparaissent dans la recherche qu'après « Enregistrer ».</span><button class="btn small primary" data-act="nav" data-view="import">Les vérifier</button></div>` : ""}
   ${needExp ? `<div class="warn row"><span style="flex:1">${lastExp ? "Dernière sauvegarde le " + new Date(lastExp).toLocaleDateString("fr-FR") : "Aucune sauvegarde"} : vos ordonnances ne sont que dans ce navigateur.</span><button class="btn small" data-act="exp">Exporter une sauvegarde</button></div>` : ""}
@@ -376,6 +381,7 @@ function qItem(it){
 function vSettings(){
   const s = DB.settings;
   return `<h1>Réglages</h1>
+  ${vSync()}
   <section class="panel" style="display:grid;gap:10px"><h2>Favori « → Ordonnances » (pour Doctolib)</h2>
     <p style="margin:0">1. Affichez la barre de favoris (Chrome / Edge : Cmd + Maj + B, ou Ctrl + Maj + B).<br>2. <b>Glissez</b> ces boutons dans la barre de favoris :</p>
     <p style="margin:0"><a class="btn primary bm" draggable="true" href="${esc(ordoBookmarklet(false))}" data-act="bmClick">→ Ordonnances</a><a class="btn bm" draggable="true" href="${esc(ordoBookmarklet(true))}" data-act="bmClick">Diagnostic ordonnance</a></p>
@@ -389,7 +395,7 @@ function vSettings(){
     <div class="row"><button class="btn primary" data-act="sSave">Enregistrer les réglages</button></div></section>
   <section class="panel" style="display:grid;gap:10px"><h2>Sauvegarde</h2>
     <p class="muted" style="margin:0">Les ordonnances sont gardées dans <b>ce navigateur, sur cet appareil</b> (pas dans un autre navigateur ni en navigation privée). Exportez régulièrement une sauvegarde (fichier .json) ; l'import la fusionne sans doublons.</p>
-    <div class="${STORE.persisted ? "ok" : "warn"}">Dans ce navigateur : ${DB.ordos.length} ordonnance(s) enregistrée(s), ${DB.queue.length} à vérifier · ${DB.settings.lastExport ? "dernière sauvegarde le " + new Date(DB.settings.lastExport).toLocaleDateString("fr-FR") : "aucune sauvegarde exportée"} · stockage ${STORE.persisted ? "protégé (le navigateur ne l'effacera pas tout seul)" : "non protégé : le navigateur peut l'effacer (Safari après 7 jours sans visite). Ajoutez la page à l'écran d'accueil / au Dock, ou utilisez Chrome, et exportez des sauvegardes."}</div>
+    <div class="${STORE.persisted || SYNC.cfg ? "ok" : "warn"}">${SYNC.cfg ? "Synchronisé avec Google Drive : une copie existe aussi en ligne. " : ""}Dans ce navigateur : ${DB.ordos.length} ordonnance(s) enregistrée(s), ${DB.queue.length} à vérifier · ${DB.settings.lastExport ? "dernière sauvegarde le " + new Date(DB.settings.lastExport).toLocaleDateString("fr-FR") : "aucune sauvegarde exportée"} · stockage ${STORE.persisted ? "protégé (le navigateur ne l'effacera pas tout seul)" : "non protégé : le navigateur peut l'effacer (Safari après 7 jours sans visite). Ajoutez la page à l'écran d'accueil / au Dock, ou utilisez Chrome, et exportez des sauvegardes."}</div>
     <div class="row"><button class="btn" data-act="exp">Exporter la sauvegarde</button><label class="btn">Importer une sauvegarde<input type="file" id="f_json" accept="application/json,.json" hidden></label><span style="flex:1"></span><button class="btn danger" data-act="wipe">Tout effacer</button></div></section>`;
 }
 
@@ -408,19 +414,19 @@ function used(o){ o.used = (o.used || 0) + 1; o.lastUsed = Date.now(); save(); }
 const ACTIONS = {
   nav: el => { UI.view = el.dataset.view; UI.editId = null; render(); scrollTo(0, 0); },
   tag: el => { UI.tag = el.dataset.tag; UI.sel = 0; render(); },
-  fav: el => { const o = byId(el.dataset.id); o.fav = !o.fav; save(); render(); },
+  fav: el => { const o = byId(el.dataset.id); o.fav = !o.fav; stamp(o); save(); render(); },
   copy: el => { const o = byId(el.dataset.id); used(o); copyText(o.texte); },
   compose: el => { const o = byId(el.dataset.id); used(o); UI.compose = { texte: o.texte, patient: UI.compose?.patient || "", date: todayIso(), from: o.id }; UI.view = "rediger"; render(); },
   composeAdd: el => { const o = byId(el.dataset.id); used(o); UI.compose.texte = (UI.compose.texte ? UI.compose.texte.replace(/\s+$/, "") + "\n\n" : "") + o.texte; UI.view = "rediger"; render(); toast("Ajouté à la rédaction"); },
   newOrdo: () => { UI.compose = { texte: "", patient: "", date: todayIso(), from: "" }; UI.view = "rediger"; render(); $("#c_texte").focus(); },
   edit: el => { UI.editId = el.dataset.id; render(); },
   editCancel: () => { UI.editId = null; render(); },
-  editSave: el => { const o = byId(el.dataset.id); o.titre = $("#e_titre").value.trim() || guessTitle($("#e_texte").value); o.texte = $("#e_texte").value.trim(); o.tags = splitTags($("#e_tags").value); UI.editId = null; save(); render(); toast("Enregistré"); },
-  del: el => { const o = byId(el.dataset.id); if (!confirm(`Supprimer « ${o.titre} » ?`)) return; DB.ordos = DB.ordos.filter(x => x !== o); UI.editId = null; save(); render(); },
+  editSave: el => { const o = byId(el.dataset.id); o.titre = $("#e_titre").value.trim() || guessTitle($("#e_texte").value); o.texte = $("#e_texte").value.trim(); o.tags = splitTags($("#e_tags").value); stamp(o); UI.editId = null; save(); render(); toast("Enregistré"); },
+  del: el => { const o = byId(el.dataset.id); if (!confirm(`Supprimer « ${o.titre} » ?`)) return; forget(o); UI.editId = null; save(); render(); },
   cCopy: () => { syncCompose(); copyText(UI.compose.texte); },
   cPrint: () => { syncCompose(); if (!UI.compose.texte.trim()) return toast("Ordonnance vide"); printOrdo(UI.compose); },
   cSave: () => { syncCompose(); const t = UI.compose.texte.trim(); if (!t) return toast("Ordonnance vide"); const d = findDup(t); if (d) return toast(`Déjà dans la bibliothèque : « ${d.titre} »`);
-    const titre = prompt("Titre de l'ordonnance :", guessTitle(t)); if (titre == null) return; DB.ordos.push({ id: uid(), titre: titre.trim() || guessTitle(t), texte: t, tags: [], src: "manuel", date: "", created: Date.now(), used: 0, fav: false }); save(); toast("Ajoutée à la bibliothèque"); render(); },
+    const titre = prompt("Titre de l'ordonnance :", guessTitle(t)); if (titre == null) return; DB.ordos.push({ id: uid(), titre: titre.trim() || guessTitle(t), texte: t, tags: autoTags(titre.trim() || guessTitle(t), t), src: "manuel", date: "", created: Date.now(), maj: Date.now(), used: 0, fav: false }); save(); toast("Ajoutée à la bibliothèque"); render(); },
   cClear: () => { UI.compose = { texte: "", patient: "", date: todayIso(), from: "" }; render(); },
   openDoctolib: () => { ORDIMP.pending = Date.now(); if (doctolibOpenTab()) toast("Dans Doctolib : ouvrez une ordonnance (ou sélectionnez son texte), puis cliquez sur le favori « → Ordonnances »", 9000); },
   qSave: el => { const it = qSync(el); if (it && saveItem(it)){ toast("Ordonnance enregistrée"); render(); } },
@@ -428,10 +434,10 @@ const ACTIONS = {
   qRestore: el => { const it = qSync(el); const r = it.retirees.splice(+el.dataset.i, 1)[0]; if (r){ it.texte = (it.texte ? it.texte + "\n" : "") + r.l; save(); render(); } },
   qSaveAll: () => { $$("[data-qid].qitem").forEach(b => qSync(b.firstElementChild)); let n = 0; for (const it of DB.queue.slice()) if (saveItem(it)) n++; toast(`${n} ordonnance(s) traitée(s)`); render(); },
   qClear: () => { if (!confirm("Ignorer toutes les ordonnances en attente ?")) return; DB.queue = []; save(); render(); },
-  sSave: () => { DB.settings.entete = $("#s_ent").value.trim(); DB.settings.doctolibUrl = $("#s_url").value.trim() || DOCTOLIB_URL; DB.settings.bmOk = $("#s_bm").checked; save(); toast("Réglages enregistrés"); },
+  sSave: () => { DB.settings.entete = $("#s_ent").value.trim(); DB.settings.doctolibUrl = $("#s_url").value.trim() || DOCTOLIB_URL; DB.settings.bmOk = $("#s_bm").checked; DB.settings.maj = Date.now(); save(); toast("Réglages enregistrés"); },
   bmClick: (el, e) => { e.preventDefault(); toast("Glissez ce bouton dans la barre de favoris (ne cliquez pas ici)", 5000); },
   exp: () => { const b = new Blob([JSON.stringify({ app: "ordonnances-orl", v: 1, at: new Date().toISOString(), ordos: DB.ordos, settings: DB.settings }, null, 1)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `ordonnances-${todayIso()}.json`; a.click(); DB.settings.lastExport = Date.now(); save(); if (UI.view === "recherche") render(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
-  wipe: () => { if (!confirm("Effacer TOUTES les ordonnances de ce navigateur ? (exportez une sauvegarde avant)")) return; DB.ordos = []; DB.queue = []; save(); render(); }
+  wipe: () => { if (!confirm(SYNC.cfg ? "Effacer TOUTES les ordonnances, ici ET sur Google Drive (donc sur tous vos ordinateurs) ?" : "Effacer TOUTES les ordonnances de ce navigateur ? (exportez une sauvegarde avant)")) return; DB.ordos.slice().forEach(forget); DB.queue = []; save(); render(); }
 };
 function syncCompose(){ const c = UI.compose; if (!c || !$("#c_texte")) return; c.texte = $("#c_texte").value; c.patient = $("#c_pat").value; c.date = $("#c_date").value; }
 document.addEventListener("click", e => {
@@ -593,7 +599,7 @@ document.addEventListener("paste", e => {
 /* ---------- sauvegarde ---------- */
 async function importBackup(file){
   try { const d = JSON.parse(await file.text()); const L = Array.isArray(d) ? d : d.ordos; if (!Array.isArray(L)) throw new Error("fichier non reconnu");
-    let n = 0; for (const o of L){ if (!o || !o.texte || findDup(o.texte)) continue; DB.ordos.push({ id: uid(), titre: o.titre || guessTitle(o.texte), texte: String(o.texte), tags: splitTags(o.tags || []), src: o.src || "sauvegarde", date: o.date || "", created: o.created || Date.now(), used: o.used || 0, fav: !!o.fav }); n++; }
+    let n = 0; for (const o of L){ if (!o || !o.texte || findDup(o.texte)) continue; DB.ordos.push({ id: uid(), titre: o.titre || guessTitle(o.texte), texte: String(o.texte), tags: splitTags(o.tags || []), src: o.src || "sauvegarde", date: o.date || "", created: o.created || Date.now(), maj: Date.now(), used: o.used || 0, fav: !!o.fav }); n++; }
     if (d.settings && !DB.settings.entete && d.settings.entete) DB.settings.entete = d.settings.entete;
     save(); render(); toast(`${n} ordonnance(s) ajoutée(s)`);
   } catch (e){ toast("Sauvegarde illisible : " + e.message, 6000); }
@@ -711,6 +717,226 @@ async function ordoCheckClipboard(){
 document.addEventListener("visibilitychange", () => setTimeout(ordoCheckClipboard, 150));
 window.addEventListener("focus", () => setTimeout(ordoCheckClipboard, 150));
 
+/* =====================================================================
+   Synchronisation entre ordinateurs par Google Drive (comme Bloc ORL)
+   Un petit script Google (Apps Script), installé une fois dans votre compte,
+   garde le fichier « ordonnances-donnees.json » dans le dossier « Ordonnances ORL »
+   de Mon Drive. Chaque ordinateur garde aussi sa copie (travail hors connexion).
+   Écriture conditionnelle : si un autre ordinateur a écrit entre-temps, le script
+   renvoie sa version ; l'appli fusionne ordonnance par ordonnance puis réécrit.
+   Fusion : la modification la plus récente l'emporte ; une suppression se propage ;
+   deux ordonnances au texte identique (importées sur deux ordinateurs) n'en font qu'une.
+   ===================================================================== */
+const SYNC_KEY = "ordos-orl-sync";
+const SYNC_PREFIX = "ORDOSYNC:";
+const SYNC_DIR = "Ordonnances ORL";
+const SYNC_SCRIPT = `/* Ordonnances ORL : données sur Google Drive (version 1)
+   À coller dans un projet script.google.com nommé « Données Ordonnances ORL » (votre compte Google).
+   Puis : fonction « autoriser » › Exécuter ; Déployer › Nouveau déploiement › Application Web,
+   Exécuter en tant que : Moi ; Qui a accès : Tout le monde. Indépendant des scripts de Bloc ORL. */
+const CLE = "__CLE__";
+const DOSSIER = "__DOSSIER__";             // dossier de « Mon Drive », créé s'il n'existe pas
+const FICHIER = "ordonnances-donnees.json";
+const SAUVEGARDES = "sauvegardes";         // une copie par jour, 60 jours
+
+function doPost(e) {
+  try {
+    const d = JSON.parse(e.postData.contents);
+    if (d.cle !== CLE) return sortie({ ok: false, error: "clé invalide" });
+    if (d.action === "info") { const f = fichier(); return sortie({ ok: true, rev: f ? revDe(texte(f)) : null }); }
+    if (d.action === "lire") { const f = fichier(); if (!f) return sortie({ ok: true, data: null, rev: null }); const t = texte(f); return sortie({ ok: true, data: t, rev: revDe(t) }); }
+    if (d.action === "ecrire") {
+      if (typeof d.data !== "string" || !d.data) return sortie({ ok: false, error: "données vides" });
+      const verrou = LockService.getScriptLock(); verrou.waitLock(25000);
+      try {
+        let f = fichier();
+        if (f) {
+          const t = texte(f), rev = revDe(t);
+          if (rev && rev !== d.siRev) return sortie({ ok: false, conflit: true, data: t, rev: rev });
+          sauvegarde(t); f.setContent(d.data);
+        } else dossier().createFile(FICHIER, d.data, "application/json");
+        return sortie({ ok: true, rev: revDe(d.data) });
+      } finally { verrou.releaseLock(); }
+    }
+    return sortie({ ok: false, error: "action inconnue" });
+  } catch (err) { return sortie({ ok: false, error: String(err) }); }
+}
+function doGet() { return sortie({ ok: true, service: "Ordonnances ORL données", version: 1 }); }
+/* À exécuter une fois depuis l'éditeur pour donner l'accès à Google Drive */
+function autoriser() { Logger.log("Dossier : " + dossier().getName() + (fichier() ? " — fichier trouvé" : " — fichier pas encore créé")); }
+function dossier() {
+  const it = DriveApp.getRootFolder().getFolders(), cible = DOSSIER.trim().toLowerCase();
+  while (it.hasNext()) { const x = it.next(); if (x.getName().trim().toLowerCase() === cible) return x; }
+  return DriveApp.getRootFolder().createFolder(DOSSIER);
+}
+function fichier() { const it = dossier().getFilesByName(FICHIER); return it.hasNext() ? it.next() : null; }
+function texte(f) { return f.getBlob().getDataAsString("UTF-8"); }
+function revDe(t) { try { const d = JSON.parse(t); return (d && d.rev) || ""; } catch (e) { return ""; } }
+function sauvegarde(t) {
+  const p = PropertiesService.getScriptProperties(), jour = Utilities.formatDate(new Date(), "Europe/Paris", "yyyy-MM-dd");
+  if (p.getProperty("sauv") === jour) return;
+  const d = dossier(), it = d.getFoldersByName(SAUVEGARDES), s = it.hasNext() ? it.next() : d.createFolder(SAUVEGARDES);
+  const nom = "ordonnances-" + jour + ".json";
+  if (!s.getFilesByName(nom).hasNext()) s.createFile(nom, t, "application/json");
+  const tous = [], fi = s.getFiles();
+  while (fi.hasNext()) { const x = fi.next(); if (/^ordonnances-\\d{4}-\\d{2}-\\d{2}\\.json$/.test(x.getName())) tous.push(x); }
+  tous.sort(function (a, b) { return a.getName() < b.getName() ? -1 : 1; });
+  tous.slice(0, Math.max(0, tous.length - 60)).forEach(function (x) { x.setTrashed(true); });
+  p.setProperty("sauv", jour);
+}
+function sortie(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+`;
+
+/* ---------- fusion de deux bibliothèques ---------- */
+function mergeRemote(R){
+  const del = DB.deleted ||= {};
+  for (const [id, t] of Object.entries(R.deleted || {})) if (!del[id] || del[id] < t) del[id] = t;
+  const byId = new Map(DB.ordos.map(o => [o.id, o]));
+  for (const r of R.ordos || []){
+    if (!r || !r.id || !r.texte) continue;
+    const l = byId.get(r.id);
+    if (!l){ byId.set(r.id, { ...r }); continue; }
+    const used = Math.max(l.used || 0, r.used || 0);
+    if ((r.maj || 0) > (l.maj || 0)) Object.assign(l, r);
+    l.used = used;
+  }
+  let L = [...byId.values()].filter(o => !(del[o.id] && del[o.id] >= (o.maj || 0)));
+  /* même texte importé sur deux ordinateurs : on garde la plus récente, avec les mots-clés et favoris des deux */
+  const byText = new Map(), out = [];
+  for (const o of L.sort((a, b) => (b.maj || 0) - (a.maj || 0))){
+    const k = keyOf(o.texte), keep = byText.get(k);
+    if (!keep){ byText.set(k, o); out.push(o); continue; }
+    keep.tags = splitTags([...(keep.tags || []), ...(o.tags || [])]); keep.fav = keep.fav || o.fav; keep.used = Math.max(keep.used || 0, o.used || 0);
+    keep.created = Math.min(keep.created || Date.now(), o.created || Date.now()); del[o.id] = Date.now();
+  }
+  DB.ordos = out.sort((a, b) => (a.created || 0) - (b.created || 0));
+  /* réglages : les plus récents l'emportent ; l'en-tête n'est jamais remplacé par un en-tête vide */
+  const rs = R.settings || {};
+  if ((rs.maj || 0) > (DB.settings.maj || 0)) for (const k of ["entete", "doctolibUrl", "bmOk", "maj"]) if (rs[k] !== undefined && !(k === "entete" && !rs[k])) DB.settings[k] = rs[k];
+  if (!DB.settings.entete && rs.entete) DB.settings.entete = rs.entete;
+  /* les suppressions de plus de 6 mois sont oubliées */
+  const old = Date.now() - 183 * 864e5; for (const id of Object.keys(del)) if (del[id] < old) delete del[id];
+}
+/* ce qui part sur Google Drive : la bibliothèque, les suppressions et l'en-tête (pas les ordonnances « à vérifier » de cet ordinateur) */
+const syncDoc = rev => JSON.stringify({ app: "ordonnances-orl", v: 1, rev, savedAt: new Date().toISOString(), ordos: DB.ordos, deleted: DB.deleted || {}, settings: { entete: DB.settings.entete || "", doctolibUrl: DB.settings.doctolibUrl || "", bmOk: !!DB.settings.bmOk, maj: DB.settings.maj || 0 } });
+const syncSig = (ordos, deleted) => ordos.map(o => o.id + ":" + (o.maj || 0)).sort().join("|") + "#" + Object.keys(deleted || {}).sort().join("|");
+
+const SYNC = {
+  cfg: null, rev: null, busy: false, again: false, timer: null, state: "off", err: "", at: 0,
+  init(){ try { const c = JSON.parse(localStorage.getItem(SYNC_KEY) || "null"); if (syncCfgOk(c)){ this.cfg = c; this.rev = c.rev || null; this.state = "idle"; } } catch (e){} },
+  keep(){ if (this.cfg) localStorage.setItem(SYNC_KEY, JSON.stringify({ ...this.cfg, rev: this.rev })); },
+  async call(payload, cfg = this.cfg, ms = 40000){
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms); let r;
+    try { r = await fetch(cfg.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ cle: cfg.cle, ...payload }), redirect: "follow", signal: ctl.signal }); }
+    catch (e){ throw new Error(e.name === "AbortError" ? "Google Drive ne répond pas" : "pas de connexion à Google Drive"); }
+    finally { clearTimeout(t); }
+    const txt = await r.text(); let j;
+    try { j = JSON.parse(txt); } catch { throw new Error(/<html/i.test(txt) ? "le script Google n'est pas accessible : vérifiez le déploiement (Application Web, accès « Tout le monde »)" : "réponse inattendue du script Google"); }
+    if (!j.ok && !j.conflit) throw new Error(j.error === "clé invalide" ? "clé invalide : ce n'est pas la clé du script déployé" : (j.error || "échec"));
+    return j;
+  },
+  later(ms = 1500){ if (!this.cfg) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.run(true), ms); },
+  /* push = true : il y a des modifications locales à envoyer */
+  async run(push = false){
+    if (!this.cfg) return;
+    if (this.busy){ this.again = this.again || push || "pull"; return; }
+    this.busy = true; this.state = "busy"; foot();
+    try {
+      let changed = false;
+      if (!push){
+        const i = await this.call({ action: "info" }, this.cfg, 15000);
+        if (i.rev && i.rev !== this.rev){ const j = await this.call({ action: "lire" }); changed = this.absorb(j.data, j.rev); push = changed === "local"; }
+        else if (!i.rev) push = DB.ordos.length > 0 || Object.keys(DB.deleted || {}).length > 0;
+      }
+      for (let k = 0; push && k < 6; k++){
+        const rev = uid(), j = await this.call({ action: "ecrire", siRev: this.rev || "", data: syncDoc(rev) });
+        if (j.ok){ this.rev = rev; push = false; break; }
+        changed = this.absorb(j.data, j.rev) || changed;          // conflit : fusion puis nouvel essai
+      }
+      if (push) throw new Error("trop d'écritures simultanées, nouvel essai dans un instant");
+      this.keep(); this.state = "ok"; this.err = ""; this.at = Date.now();
+      if (changed) render();
+    } catch (e){ this.state = "err"; this.err = e.message; }
+    finally {
+      this.busy = false; foot(); if (UI.view === "reglages" && !document.activeElement?.closest?.("input,textarea")) render();
+      const a = this.again; this.again = false; if (a) this.run(a === true);
+    }
+  },
+  /* fusionne la version de Google Drive ; renvoie "local" s'il faut renvoyer la version fusionnée */
+  absorb(data, rev){
+    let R = null; try { R = JSON.parse(data || "null"); } catch {}
+    if (!R) return false;
+    if (R.app !== "ordonnances-orl") throw new Error("le fichier sur Google Drive n'est pas un fichier Ordonnances ORL");
+    const before = syncSig(DB.ordos, DB.deleted) + JSON.stringify(DB.settings.entete || "");
+    mergeRemote(R); this.rev = rev || R.rev || null; saveLocal();
+    const after = syncSig(DB.ordos, DB.deleted) + JSON.stringify(DB.settings.entete || ""), remote = syncSig(R.ordos || [], R.deleted) + JSON.stringify((R.settings || {}).entete || "");
+    return after !== remote ? "local" : (after !== before ? "remote" : false);
+  }
+};
+function syncCfgOk(c){ return !!(c && /^https:\/\/script\.google(usercontent)?\.com\//.test(c.url || "") && (c.cle || "").length >= 12); }
+function syncCode(c){ return SYNC_PREFIX + btoa(unescape(encodeURIComponent(JSON.stringify({ u: c.url, k: c.cle, d: c.dossier || SYNC_DIR })))); }
+function syncParseCode(s){
+  s = String(s || "").trim(); if (!s.startsWith(SYNC_PREFIX)) return null;
+  try { const o = JSON.parse(decodeURIComponent(escape(atob(s.slice(SYNC_PREFIX.length).replace(/\s+/g, ""))))); return { url: o.u, cle: o.k, dossier: o.d || SYNC_DIR }; } catch { return null; }
+}
+function syncKeyGen(){ const a = new Uint8Array(18); crypto.getRandomValues(a); return [...a].map(b => b.toString(16).padStart(2, "0")).join(""); }
+function foot(){
+  const f = $("#foot"); if (!f) return;
+  const s = !SYNC.cfg ? "" : SYNC.state === "busy" ? " · ⟳ synchronisation…" : SYNC.state === "err" ? " · ⚠ Google Drive : " + SYNC.err : SYNC.state === "ok" ? " · ✓ Google Drive " + new Date(SYNC.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : " · Google Drive";
+  f.textContent = `${DB.ordos.length} ordonnance(s)${s} · v${VERSION}`;
+}
+function vSync(){
+  const c = SYNC.cfg, d = UI.syncDraft ||= { url: "", cle: "", dossier: SYNC_DIR };
+  if (c) return `<section class="panel" style="display:grid;gap:10px"><h2>Synchronisation entre ordinateurs (Google Drive)</h2>
+    <div class="${SYNC.state === "err" ? "bad" : "ok"}">${SYNC.state === "err" ? "Dernier essai échoué : " + esc(SYNC.err) + ". Les ordonnances restent dans ce navigateur et partiront au retour de la connexion." : SYNC.state === "busy" ? "Synchronisation en cours…" : `Connecté : Mon Drive › ${esc(c.dossier || SYNC_DIR)} › ordonnances-donnees.json${SYNC.at ? " · synchronisé à " + new Date(SYNC.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : ""}`}</div>
+    <p class="muted" style="margin:0">Chaque ajout, modification ou suppression part sur Google Drive en quelques secondes ; les autres ordinateurs le reçoivent à l'ouverture et toutes les minutes. Le script garde une copie par jour (sous-dossier « sauvegardes », 60 jours).</p>
+    <div class="row"><button class="btn primary" data-act="syncNow">Synchroniser maintenant</button><button class="btn" data-act="syncShowCode">Connecter un autre ordinateur</button><span style="flex:1"></span><button class="btn danger" data-act="syncOff">Déconnecter cet ordinateur</button></div>
+    ${UI.syncCode ? `<div class="fld"><label class="muted">Code de connexion : sur l'autre ordinateur, ouvrez Ordonnances › Réglages › « J'ai un code de connexion », collez-le puis « Connecter ». Gardez-le pour vous (il donne accès à vos ordonnances).</label><textarea class="in" readonly rows="3" style="font-family:monospace;font-size:12px;min-height:0" onclick="this.select()">${esc(syncCode(c))}</textarea><div class="row"><button class="btn small" data-act="syncCopyCode">Copier le code</button></div></div>` : ""}
+  </section>`;
+  return `<section class="panel" style="display:grid;gap:10px"><h2>Synchronisation entre ordinateurs (Google Drive)</h2>
+    <p class="muted" style="margin:0">Pour retrouver les mêmes ordonnances sur tous vos ordinateurs, et ne plus dépendre d'un seul navigateur. Les ordonnances déjà présentes ici sont gardées et fusionnées avec celles de Google Drive (sans doublons).</p>
+    <details ${UI.syncOpen === "code" ? "open" : ""}><summary><b>J'ai un code de connexion</b> (ordinateur suivant)</summary>
+      <div style="display:grid;gap:8px;margin-top:8px"><textarea class="in" id="sy_code" rows="3" style="font-family:monospace;font-size:12px;min-height:0" placeholder="${SYNC_PREFIX}…"></textarea>
+      <div class="row"><button class="btn primary" data-act="syncConnectCode">Connecter</button></div></div></details>
+    <details ${UI.syncOpen === "setup" ? "open" : ""}><summary><b>Installer la synchronisation</b> (une seule fois, sur le premier ordinateur, environ 5 minutes)</summary>
+      <ol style="line-height:1.65;padding-left:20px;margin:8px 0">
+        <li><button class="btn small" data-act="syncKey">Générer une clé</button> <input class="in" id="sy_cle" style="width:330px;font-family:monospace" value="${esc(d.cle)}" placeholder="clé secrète"></li>
+        <li>Dans votre compte Google (le même que pour Bloc ORL), ouvrez <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener"><b>script.google.com › Nouveau projet</b></a>. Nommez-le « Données Ordonnances ORL ».</li>
+        <li>Effacez le contenu, puis <button class="btn small" data-act="syncCopyScript">Copier le script</button> et collez-le (la clé y est déjà). Enregistrez (icône disquette).</li>
+        <li>Choisissez la fonction <b>autoriser</b> dans le menu déroulant, cliquez <b>Exécuter</b>, puis « Examiner les autorisations » › votre compte › « Paramètres avancés » › « Accéder à Données Ordonnances ORL (non sécurisé) » › « Autoriser ». Le journal indique « Dossier : Ordonnances ORL ».</li>
+        <li><b>Déployer › Nouveau déploiement</b> › type « Application Web ». Exécuter en tant que : <b>Moi</b>. Qui a accès : <b>Tout le monde</b>. « Déployer ».</li>
+        <li>Copiez l'« URL de l'application Web » (elle finit par /exec) et collez-la ici : <input class="in" id="sy_url" value="${esc(d.url)}" placeholder="https://script.google.com/macros/s/…/exec"></li>
+      </ol>
+      <div class="row"><button class="btn primary" data-act="syncConnectSetup">Tester et connecter cet ordinateur</button></div></details>
+    <div id="sy_st" class="muted" aria-live="polite"></div>
+  </section>`;
+}
+function syncDraftRead(){ const d = UI.syncDraft ||= {}; if ($("#sy_cle")) d.cle = $("#sy_cle").value.trim(); if ($("#sy_url")) d.url = $("#sy_url").value.trim(); d.dossier = SYNC_DIR; return d; }
+async function syncConnect(c){
+  const st = $("#sy_st"); if (!syncCfgOk(c)){ st.textContent = "Adresse du script (https://script.google.com/…/exec) ou clé manquante."; return; }
+  st.textContent = "Test de la connexion…";
+  try { await SYNC.call({ action: "info" }, c, 25000); }
+  catch (e){ st.textContent = "Échec : " + e.message; return; }
+  SYNC.cfg = { url: c.url, cle: c.cle, dossier: c.dossier || SYNC_DIR }; SYNC.rev = null; SYNC.keep(); UI.syncDraft = null; UI.syncOpen = null;
+  st.textContent = "Connecté : fusion avec Google Drive…";
+  await SYNC.run(false);
+  render(); toast(SYNC.state === "ok" ? `Synchronisé avec Google Drive : ${DB.ordos.length} ordonnance(s)` : "Connecté, mais la synchronisation a échoué : " + SYNC.err, 7000);
+}
+Object.assign(ACTIONS, {
+  syncNow: () => SYNC.run(false),
+  syncShowCode: () => { UI.syncCode = !UI.syncCode; render(); },
+  syncCopyCode: () => copyText(syncCode(SYNC.cfg), "Code copié : collez-le dans Ordonnances sur l'autre ordinateur"),
+  syncOff: () => { if (!confirm("Déconnecter cet ordinateur de Google Drive ? Les ordonnances restent ici et sur Google Drive.")) return; localStorage.removeItem(SYNC_KEY); SYNC.cfg = null; SYNC.state = "off"; UI.syncCode = false; render(); },
+  syncKey: () => { const d = syncDraftRead(); d.cle = syncKeyGen(); UI.syncOpen = "setup"; render(); },
+  syncCopyScript: () => { const d = syncDraftRead(); if ((d.cle || "").length < 12){ toast("Cliquez d'abord sur « Générer une clé »"); return; } copyText(SYNC_SCRIPT.replace("__CLE__", d.cle).replace("__DOSSIER__", SYNC_DIR), "Script copié : collez-le dans script.google.com"); },
+  syncConnectSetup: () => syncConnect(syncDraftRead()),
+  syncConnectCode: () => { const c = syncParseCode($("#sy_code").value); if (!c){ $("#sy_st").textContent = `Code non reconnu : il doit commencer par ${SYNC_PREFIX}`; return; } syncConnect(c); }
+});
+/* les autres ordinateurs : relecture à l'ouverture, au retour sur l'onglet et toutes les minutes */
+document.addEventListener("visibilitychange", () => { if (!document.hidden) SYNC.run(false); });
+setInterval(() => { if (!document.hidden) SYNC.run(false); }, 60000);
+SYNC.init();
+
 /* ---------- démarrage ---------- */
 document.body.insertAdjacentHTML("beforeend", `<datalist id="taglist"></datalist>`);
 const fillTags = () => { const d = $("#taglist"); if (d) d.innerHTML = allTags().map(t => `<option value="${esc(t)}">`).join(""); };
@@ -722,6 +948,7 @@ save();
 if (DB.queue.length && !DB.ordos.length) UI.view = "import";
 if (DB.ordos.length || DB.queue.length) askPersist().then(() => { if (UI.view === "reglages") render(); });
 render();
+SYNC.run(false);
 /* hors connexion : le service worker de Bloc ORL (même dossier) garde déjà les polices et pdf.js */
 </script>
 </body></html>
