@@ -127,7 +127,7 @@ mark{background:#ffe27a;border-radius:2px;padding:0 1px}
    Les lignes d'identité du patient et l'en-tête du médecin sont retirées
    avant l'enregistrement (visibles et récupérables dans la vérification).
    ===================================================================== */
-const VERSION = "1.4";
+const VERSION = "1.5";
 const KEY = "ordos-orl-v1";
 const DOCTOLIB_URL = "https://pro.doctolib.fr/";
 const TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
@@ -153,8 +153,14 @@ function load(){
   try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d && Array.isArray(d.ordos)) return { settings: {}, queue: [], ...d }; } catch (e){}
   return { v: 1, ordos: [], queue: [], settings: { entete: "", doctolibUrl: DOCTOLIB_URL, signature: "" } };
 }
+/* demande au navigateur de ne pas effacer ces données tout seul (Safari peut vider un site non ouvert depuis 7 jours) */
+const STORE = { persisted: null };
+async function askPersist(){
+  if (STORE.persisted || STORE.asking || !navigator.storage || !navigator.storage.persist) return;
+  STORE.asking = true; try { STORE.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist()); } catch (e){} STORE.asking = false;
+}
 function save(){
-  try { localStorage.setItem(KEY, JSON.stringify(DB)); }
+  try { localStorage.setItem(KEY, JSON.stringify(DB)); askPersist(); }
   catch (e){ toast("Enregistrement impossible : mémoire du navigateur pleine. Exportez une sauvegarde puis retirez des captures en attente.", 8000); }
 }
 const UI = { view: "recherche", q: "", tag: "", sel: 0, compose: null, editId: null };
@@ -299,7 +305,10 @@ function render(){
 function vSearch(){
   const R = search(UI.q, UI.tag); UI.sel = Math.min(UI.sel, Math.max(0, R.length - 1));
   const tags = allTags();
+  const lastExp = DB.settings.lastExport || 0, needExp = DB.ordos.length >= 5 && Date.now() - lastExp > 7 * 864e5;
   return `<div class="row"><h1 style="flex:1">Recherche</h1><button class="btn" data-act="newOrdo">+ Nouvelle ordonnance</button></div>
+  ${DB.queue.length ? `<div class="warn row"><span style="flex:1"><b>${DB.queue.length} ordonnance(s) importée(s)</b> attendent d'être enregistrées : elles n'apparaissent dans la recherche qu'après « Enregistrer ».</span><button class="btn small primary" data-act="nav" data-view="import">Les vérifier</button></div>` : ""}
+  ${needExp ? `<div class="warn row"><span style="flex:1">${lastExp ? "Dernière sauvegarde le " + new Date(lastExp).toLocaleDateString("fr-FR") : "Aucune sauvegarde"} : vos ordonnances ne sont que dans ce navigateur.</span><button class="btn small" data-act="exp">Exporter une sauvegarde</button></div>` : ""}
   <input id="q" class="in search" placeholder="Rechercher : médicament, indication, mot-clé… (ex. « amox sinusite », « post-op amygdale »)" value="${esc(UI.q)}" autocomplete="off">
   ${tags.length ? `<div class="chips"><span class="chip ${UI.tag ? "" : "on"}" data-act="tag" data-tag="">Toutes</span>${tags.map(t => `<span class="chip ${UI.tag === t ? "on" : ""}" data-act="tag" data-tag="${esc(t)}">${esc(t)}</span>`).join("")}</div>` : ""}
   <div class="muted">${R.length} résultat(s)${UI.q ? "" : " · ★ favoris et plus utilisées en premier"} · ↑ ↓ pour choisir, Entrée pour copier</div>
@@ -379,7 +388,8 @@ function vSettings(){
     <div class="row"><label class="muted" for="s_url">Adresse Doctolib</label><input class="in" id="s_url" style="flex:1" value="${esc(s.doctolibUrl || DOCTOLIB_URL)}"></div>
     <div class="row"><button class="btn primary" data-act="sSave">Enregistrer les réglages</button></div></section>
   <section class="panel" style="display:grid;gap:10px"><h2>Sauvegarde</h2>
-    <p class="muted" style="margin:0">Les ordonnances sont gardées dans ce navigateur. Exportez régulièrement une sauvegarde (fichier .json) ; l'import la fusionne sans doublons.</p>
+    <p class="muted" style="margin:0">Les ordonnances sont gardées dans <b>ce navigateur, sur cet appareil</b> (pas dans un autre navigateur ni en navigation privée). Exportez régulièrement une sauvegarde (fichier .json) ; l'import la fusionne sans doublons.</p>
+    <div class="${STORE.persisted ? "ok" : "warn"}">Dans ce navigateur : ${DB.ordos.length} ordonnance(s) enregistrée(s), ${DB.queue.length} à vérifier · ${DB.settings.lastExport ? "dernière sauvegarde le " + new Date(DB.settings.lastExport).toLocaleDateString("fr-FR") : "aucune sauvegarde exportée"} · stockage ${STORE.persisted ? "protégé (le navigateur ne l'effacera pas tout seul)" : "non protégé : le navigateur peut l'effacer (Safari après 7 jours sans visite). Ajoutez la page à l'écran d'accueil / au Dock, ou utilisez Chrome, et exportez des sauvegardes."}</div>
     <div class="row"><button class="btn" data-act="exp">Exporter la sauvegarde</button><label class="btn">Importer une sauvegarde<input type="file" id="f_json" accept="application/json,.json" hidden></label><span style="flex:1"></span><button class="btn danger" data-act="wipe">Tout effacer</button></div></section>`;
 }
 
@@ -420,7 +430,7 @@ const ACTIONS = {
   qClear: () => { if (!confirm("Ignorer toutes les ordonnances en attente ?")) return; DB.queue = []; save(); render(); },
   sSave: () => { DB.settings.entete = $("#s_ent").value.trim(); DB.settings.doctolibUrl = $("#s_url").value.trim() || DOCTOLIB_URL; DB.settings.bmOk = $("#s_bm").checked; save(); toast("Réglages enregistrés"); },
   bmClick: (el, e) => { e.preventDefault(); toast("Glissez ce bouton dans la barre de favoris (ne cliquez pas ici)", 5000); },
-  exp: () => { const b = new Blob([JSON.stringify({ app: "ordonnances-orl", v: 1, at: new Date().toISOString(), ordos: DB.ordos, settings: DB.settings }, null, 1)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `ordonnances-${todayIso()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
+  exp: () => { const b = new Blob([JSON.stringify({ app: "ordonnances-orl", v: 1, at: new Date().toISOString(), ordos: DB.ordos, settings: DB.settings }, null, 1)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `ordonnances-${todayIso()}.json`; a.click(); DB.settings.lastExport = Date.now(); save(); if (UI.view === "recherche") render(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
   wipe: () => { if (!confirm("Effacer TOUTES les ordonnances de ce navigateur ? (exportez une sauvegarde avant)")) return; DB.ordos = []; DB.queue = []; save(); render(); }
 };
 function syncCompose(){ const c = UI.compose; if (!c || !$("#c_texte")) return; c.texte = $("#c_texte").value; c.patient = $("#c_pat").value; c.date = $("#c_date").value; }
@@ -710,6 +720,7 @@ DB.ordos.forEach(o => { if ((o.tags || []).includes("modèle doctolib")) o.tags 
 DB.queue.forEach(q => { if (/modèle doctolib/.test(q.tags || "")) q.tags = autoTags(q.titre, q.texte).join(", "); });
 save();
 if (DB.queue.length && !DB.ordos.length) UI.view = "import";
+if (DB.ordos.length || DB.queue.length) askPersist().then(() => { if (UI.view === "reglages") render(); });
 render();
 /* hors connexion : le service worker de Bloc ORL (même dossier) garde déjà les polices et pdf.js */
 </script>
